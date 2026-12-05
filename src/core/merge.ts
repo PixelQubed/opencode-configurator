@@ -37,22 +37,51 @@ const agent: Rule = {
   other: last(),
 }
 
-/** The top-level settings with a rule read from the 2.4.5 code; anything else is `last` unverified. */
+const fields = (other: Rule = last(), more?: Record<string, Rule>): Rule => ({ kind: "fields", verified: true, other, ...(more ? { fields: more } : {}) })
+const byName = (item: Rule = last()): Rule => ({ kind: "entries", verified: true, item })
+
+/** Provider and model settings: each document updates the provider (or model) it names, field by field. */
+const providerParts = { compatibility: fields(), settings: fields(), headers: byName(), body: fields() }
+const provider: Rule = fields(last(), {
+  ...providerParts,
+  models: byName(fields(last(), { ...providerParts, capabilities: fields(), limit: fields() })),
+})
+
+/**
+ * The top-level settings with a rule read from the 2.4.5 code (docs/precedence.md); anything else is `last`
+ * unverified. `share`, `username`, `enterprise`, `update` and `lsp` are not combined by the server's configuration
+ * code (clients read them), so they stay unverified.
+ */
 export const RULES: Readonly<Record<string, Rule>> = {
   permissions: append,
   plugins: append,
+  /** Joined, later documents' policies first; when policies conflict the earliest document's wins. */
+  policies: append,
   instructions: union,
   skills: union,
   model: last(),
   default_agent: last(),
   websearch: last(),
+  shell: last(),
+  snapshots: last(),
+  /** Read whole from the last document that sets it: a later `tool_output` drops an earlier one's other limit. */
+  tool_output: last(),
+  warming: last(),
+  automations: last(),
+  timezone: last(),
+  worktree: fields(),
   /** The last document with an `experimental` object decides every flag; earlier objects are ignored whole. */
   experimental: last(),
-  compaction: { kind: "fields", verified: true, other: last() },
-  watcher: { kind: "fields", verified: true, fields: { ignore: append }, other: last() },
-  agents: { kind: "entries", verified: true, item: agent },
-  commands: { kind: "entries", verified: true, item: last() },
-  mcp: { kind: "fields", verified: true, fields: { timeout: { kind: "fields", verified: true, other: last() }, servers: { kind: "entries", verified: true, item: last() } }, other: last(false) },
+  compaction: fields(),
+  media: fields(last(), { image: fields() }),
+  watcher: fields(last(), { ignore: append }),
+  /** Per formatter, field by field, `environment` by key; `true` or `false` in a later document resets them all. */
+  formatter: byName(fields(last(), { environment: byName() })),
+  references: byName(),
+  providers: byName(provider),
+  agents: byName(agent),
+  commands: byName(),
+  mcp: { kind: "fields", verified: true, fields: { timeout: fields(), servers: byName() }, other: last(false) },
 }
 
 export const ROOT_RULE: Rule = { kind: "fields", verified: true, fields: RULES, other: last(false) }
@@ -110,8 +139,11 @@ export function combine(values: readonly (Json | undefined)[], rule: Rule = ROOT
     }
     case "fields":
     case "entries": {
-      const objects = present.filter(isObject)
-      if (objects.length === 0) return present[present.length - 1]
+      // A value that is not an object (`formatter: false`) replaces everything before it; objects after it start again.
+      let reset = -1
+      present.forEach((value, index) => (isObject(value) ? undefined : (reset = index)))
+      if (reset === present.length - 1) return present[reset]
+      const objects = present.slice(reset + 1).filter(isObject)
       const out: JsonObject = {}
       for (const key of new Set(objects.flatMap((value) => Object.keys(value)))) {
         const child = rule.kind === "fields" ? rule.fields?.[key] ?? rule.other ?? last(false) : rule.item

@@ -79,7 +79,26 @@ describe("merge rules", () => {
   })
   test("settings without a verified rule say so", () => {
     expect(ruleAt(["share"]).verified).toBe(false)
+    expect(ruleAt(["lsp"]).verified).toBe(false)
     expect(ruleAt(["permissions"]).verified).toBe(true)
+    for (const key of ["shell", "snapshots", "tool_output", "warming", "automations", "timezone", "worktree", "media", "formatter", "references", "providers", "policies"]) expect(ruleAt([key]).verified).toBe(true)
+    expect(ruleAt(["providers", "x", "models", "y", "limit", "context"]).verified).toBe(true)
+  })
+  test("rules read from the 2.4.5 configuration code for the remaining sections", () => {
+    // tool_output is read whole from the last document that sets it.
+    expect(combine([{ tool_output: { max_lines: 10, max_bytes: 5 } }, { tool_output: { max_lines: 20 } }])).toEqual({ tool_output: { max_lines: 20 } })
+    // media.image is configured field by field.
+    expect(combine([{ media: { image: { max_width: 10, auto_resize: true } } }, { media: { image: { max_width: 20 } } }])).toEqual({ media: { image: { max_width: 20, auto_resize: true } } })
+    // formatter: per name and field, environment by key; a boolean resets what came before.
+    const a = { formatter: { prettier: { command: ["a"], environment: { A: "1" } } } }
+    const b = { formatter: { prettier: { environment: { B: "2" } } } }
+    expect(combine([a, b])).toEqual({ formatter: { prettier: { command: ["a"], environment: { A: "1", B: "2" } } } })
+    expect(combine([a, { formatter: false }])).toEqual({ formatter: false })
+    expect(combine([a, { formatter: false }, b])).toEqual(b)
+    // providers: per provider and model, limits field by field.
+    const p1 = { providers: { x: { name: "X", models: { m: { limit: { context: 10, output: 2 } } } } } }
+    const p2 = { providers: { x: { models: { m: { limit: { output: 4 } } } } } }
+    expect(combine([p1, p2])).toEqual({ providers: { x: { name: "X", models: { m: { limit: { context: 10, output: 4 } } } } } })
   })
   test("default and elsewhere states", () => {
     expect(provenance([{}, {}], 0, ["model"]).state).toBe("default")

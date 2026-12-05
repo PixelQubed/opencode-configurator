@@ -39,8 +39,19 @@ The server never builds one merged document. Each subsystem reads the list and c
 | `experimental` | The last document with an `experimental` object wins **whole**; earlier flags are dropped | Yes |
 | `compaction`, `mcp.timeout` | Field by field | Yes |
 | `agents` | Per agent, per field; `request.headers`/`body` by key; `permissions` appended; `disabled` removes the agent | Yes |
-| `mcp.servers`, `commands` | Replaced per name | Yes |
-| Everything else | Assumed "last document wins" | No |
+| `mcp.servers`, `commands`, `references` | Replaced per name | Yes |
+| `shell`, `snapshots`, `warming`, `automations`, `timezone` | The last document that sets it wins | Yes |
+| `tool_output` | The last document that sets it wins **whole**: a later `{ "max_lines": … }` drops an earlier `max_bytes` | Yes |
+| `worktree`, `media.image` | Field by field | Yes |
+| `formatter` | Per formatter, field by field, `environment` by key; `true` or `false` in a later document replaces every earlier formatter setting | Yes |
+| `providers` | Per provider, field by field (`compatibility`, `settings`, `body` merged, `headers` by key); `models` per model the same way, `limit` field by field. Managed system files are not read for providers | Yes |
+| `policies` | Lists joined, later documents' policies first, so when two conflict the earliest document's (a managed policy's) wins | Yes |
+| `share`, `username`, `enterprise`, `update`, `lsp` | Not combined by the server's configuration code (clients read them); assumed "last document wins" | No |
+| Anything a newer server adds | Assumed "last document wins" | No |
+
+Read from the 2.4.5 bundle's configuration plugins (`opencode.config.*`): most sections call one helper that returns
+the value from the last document that sets the key; `formatter`, `providers`, `media`, `compaction`, `mcp` and
+`worktree` walk the documents in order and apply each one's fields.
 
 The table lives in code as `src/core/merge.ts` (`RULES`), and the page's provenance tags come from it.
 
