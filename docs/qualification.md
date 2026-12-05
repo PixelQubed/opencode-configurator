@@ -28,8 +28,8 @@ profile was never read for writing and never started or stopped.
 | Check | Result |
 | --- | --- |
 | TypeScript (`tsc --noEmit`) | Passed |
-| Bun tests | 32 passed, 0 failed (107 assertions): schema, merge rules and provenance, permissions, models, masking, history, diff, list edits, and the configurator against temporary folders and a fake server |
-| Vite build | `dist/gui-experimental.cjs`, 146 kB (43 kB gzip) |
+| Bun tests | 33 passed, 0 failed (113 assertions): schema, merge rules and provenance, permissions, models, masking, history, diff, list edits and property removal, and the configurator against temporary folders and a fake server |
+| Vite build | `dist/gui-experimental.cjs`, 147 kB (43 kB gzip) |
 | Shared modules | Hashes equal `SOURCE.json` (Extension Manager commit `c76a267`) |
 
 ### Against a headless 2.4.5 server
@@ -60,7 +60,24 @@ individually in the list's own style.
 | Start | First start exited with "Failed to get 'appData' path": the redirected `AppData\Roaming` did not exist. Created; the next start ran |
 | Background service | Isolated service on `127.0.0.1:28991` (its own `service.json`) |
 | Plugin | `/api/plugin` lists `configurator`, local, features `server` and `gui`, status `active` |
-| Settings page, visual | **Not yet checked**: control of the Desktop window was not granted in this run |
+| Settings page | Settings → Configuration renders every tab: General, Models (12 models available), Agents, Permissions, MCP, Skills & commands, Context, Server & terminal, Experimental, Other, JSON, Sources, Diagnostics, History. Tags show Default, Set here, Inherited and Adds |
+| Permissions | Rule editor, effective rules with their files (`Ask shell *` from global `.json`, `Allow shell git *` from global `.jsonc`), request tester ("Ask: decided by rule 6") and each agent's rules |
+| Server & terminal | `service.json` form: port 28991 with its range, password shown as `«hidden»` and kept unless replaced |
+| Diagnostics | One note: both global `opencode.json` and `opencode.jsonc` exist, `.jsonc` read second |
+| Edit, review, save | Added agent `build` with model `opencode/big-pickle` from the model picker; the review dialog showed the diff and "applies within a few seconds"; saved with a toast; the isolated server's `/api/agent` then gave Build the model `opencode/big-pickle` |
+| Roll back from History | Confirmation dialog, then the file's hash equal to before the save (`5FA396820C41…`) |
+
+Defects found in the Desktop run and fixed (each re-checked in the Desktop after the fix):
+
+| Defect | Fix |
+| --- | --- |
+| Rolling back the added agent restored the values but spread the one-line rule list above it over several lines: `jsonc-parser`'s `modify` re-formats the lines around a removed property | `removeProperty` in `src/core/list-edit.ts` takes out only the property and its comma (or its own lines), checked against the expected value; regression test added |
+| The Scope select showed nothing for the global scope (its value was an empty string) | A non-empty option value for global |
+| Number settings showed "Allowed: ≤ 9007199254740991" (the schema's integer bound) | Bounds of ±(2^53 − 1) are not shown |
+| An agent, provider or server entry closed after each edit | Entries are keyed by name, so they stay open |
+| A save already rolled back still offered Roll back (it would only be refused) | The button is hidden for saves with a later rollback |
+
+Not checked visually: a project scope (the isolated Desktop had no project open; the headless run covers project files) and a reasoning-variant choice (the model chosen offered none; covered by unit tests).
 
 ### Stable installation
 

@@ -101,12 +101,78 @@ function edit(text: string, array: Node, step: Step, eol: string): string | unde
 const valueAt = (value: unknown, path: readonly string[]): unknown =>
   path.reduce<unknown>((node, key) => (node && typeof node === "object" && !Array.isArray(node) ? (node as Record<string, unknown>)[key] : undefined), value)
 
-/** Applies the changes to the file's text, editing lists item by item where that is possible. */
+/** Whether only spaces, tabs and a line end follow `from`; returns the offset after that line end. */
+function restOfLine(text: string, from: number): number | undefined {
+  const newline = text.indexOf("\n", from)
+  if (newline < 0 || text.slice(from, newline).trim() !== "") return undefined
+  return newline + 1
+}
+
+/**
+ * Removes one property, and only it. `jsonc-parser`'s `modify` re-formats the lines around a removal (a one-line list
+ * in the previous property is spread over several lines), so a rollback that removes an added setting would not give
+ * back the file as it was. A property on lines of its own loses those lines; otherwise the property and the comma
+ * that separates it go. Returns undefined when the layout is not one of these (then the shared editor removes it).
+ */
+export function removeProperty(text: string, path: readonly string[]): string | undefined {
+  const tree = parseTree(text, [], { allowTrailingComma: true, disallowComments: false })
+  const property = tree ? findNodeAtLocation(tree, [...path])?.parent : undefined
+  const parent = property?.parent
+  if (property?.type !== "property" || parent?.type !== "object" || !parent.children) return undefined
+  const siblings = parent.children
+  const index = siblings.indexOf(property)
+  const end = property.offset + property.length
+  let cursor = end
+  while (/[ \t]/.test(text[cursor] ?? "")) cursor++
+  const comma = text[cursor] === ","
+  const start = lineStart(text, property.offset)
+  const ownLine = text.slice(start, property.offset).trim() === ""
+  if (comma) {
+    // Followed by its comma (a later property, or a trailing comma): take both.
+    const after = restOfLine(text, cursor + 1)
+    if (ownLine && after !== undefined) return text.slice(0, start) + text.slice(after)
+    cursor++
+    while (/[ \t]/.test(text[cursor] ?? "")) cursor++
+    return text.slice(0, property.offset) + text.slice(cursor)
+  }
+  if (index === 0) return undefined
+  // The last property without a trailing comma: take the comma that leads to it.
+  const previous = siblings[index - 1]!
+  let at = previous.offset + previous.length
+  while (/[ \t]/.test(text[at] ?? "")) at++
+  if (text[at] !== ",") return undefined
+  const between = text.slice(at + 1, property.offset)
+  if (between.trim() !== "") return undefined
+  return text.slice(0, previous.offset + previous.length) + text.slice(end)
+}
+
+const without = (value: Json | undefined, path: readonly string[]): Json | undefined => {
+  if (!path.length || !value || typeof value !== "object" || Array.isArray(value)) return value
+  const [key, ...rest] = path as [string, ...string[]]
+  if (!(key in value)) return value
+  const copy = { ...(value as JsonObject) }
+  if (rest.length) copy[key] = without(copy[key], rest) as Json
+  else delete copy[key]
+  return copy
+}
+
+/** Applies the changes to the file's text, editing lists item by item and removing properties where that is possible. */
 export function applyMinimal(text: string, list: readonly Change[]): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n"
   let out = text
   const rest: Change[] = []
   for (const change of list) {
+    if (change.value === undefined && change.path.length > 0 && out.trim()) {
+      const before = parse(out, [], { allowTrailingComma: true }) as Json
+      const removed = valueAt(before, change.path) === undefined ? out : removeProperty(out, change.path)
+      // Check the result is the file without that property, and nothing else changed.
+      if (removed !== undefined && same(parse(removed, [], { allowTrailingComma: true }) as Json, without(before, change.path))) {
+        out = removed
+        continue
+      }
+      rest.push(change)
+      continue
+    }
     const current = out.trim() ? valueAt(parse(out, [], { allowTrailingComma: true }), change.path) : undefined
     const steps = Array.isArray(current) && current.length > 0 && Array.isArray(change.value) ? listSteps(current as Json[], change.value as Json[]) : undefined
     let edited: string | undefined = steps ? out : undefined

@@ -192,4 +192,15 @@ describe("list edits", () => {
     expect(listSteps([a, b, c], [c, a])).toBeUndefined()
     expect(parseJsonc(applyMinimal(many, [{ path: ["permissions"], value: [c, a] }])).value).toEqual({ permissions: [c, a] })
   })
+  test("removing an added setting gives back the file as it was, neighbours unformatted", () => {
+    // Found in the isolated Desktop: rolling back an added agent spread the one-line rule list over several lines.
+    const added = one.replace("],\n}", '],\n  "agents": {\n    "build": {\n      "model": "opencode/big-pickle"\n    }\n  },\n}')
+    expect(applyMinimal(added, [{ path: ["agents"], value: undefined }])).toBe(one)
+    const noTrailing = '{\n  "a": [ 1, 2 ],\n  "b": { "c": 1 }\n}\n'
+    expect(applyMinimal(noTrailing, [{ path: ["b"], value: undefined }])).toBe('{\n  "a": [ 1, 2 ]\n}\n')
+    expect(applyMinimal(noTrailing, [{ path: ["a"], value: undefined }])).toBe('{\n  "b": { "c": 1 }\n}\n')
+    expect(applyMinimal('{ "a": 1, "b": { "c": 1, "d": 2 } }', [{ path: ["b", "c"], value: undefined }])).toBe('{ "a": 1, "b": { "d": 2 } }')
+    expect(applyMinimal('{ "a": 1, "b": 2 }', [{ path: ["b"], value: undefined }])).toBe('{ "a": 1 }')
+    expect(applyMinimal(one, [{ path: ["absent"], value: undefined }])).toBe(one)
+  })
 })

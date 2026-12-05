@@ -191,12 +191,15 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
   )
 }
 
+/** The global scope's option value: the model calls it "", which the Select shows as nothing chosen. */
+const GLOBAL = "@global"
+
 /** The scope and the file to edit in it. */
 function Scope(props: { ctx: Context; model: Model; snapshot: Snapshot }) {
   const ui = props.ctx.ui
   const t = props.ctx.t as T
   const scopes = () => [
-    { value: "", label: t("scope.global") },
+    { value: GLOBAL, label: t("scope.global") },
     ...props.snapshot.projects.map((project) => ({ value: project.directory, label: t("scope.project", { name: project.directory }) })),
   ]
   const files = () =>
@@ -209,7 +212,7 @@ function Scope(props: { ctx: Context; model: Model; snapshot: Snapshot }) {
     <div class="cfg-scope">
       <div class="cfg-scope-field">
         <span class="cfg-label">{t("scope.label")}</span>
-        <ui.Select label={t("scope.label")} value={props.model.location()} options={scopes()} onChange={(next) => props.model.setLocation(next)} />
+        <ui.Select label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
       </div>
       <div class="cfg-scope-field">
         <span class="cfg-label">{t("file.label")}</span>
@@ -607,7 +610,7 @@ function History(props: { ctx: Context; model: Model }) {
                   <span class="cfg-label">{entry.kind === "save" ? t("history.save") : t("history.rollback")}</span>
                   <span class="cfg-muted">{time(entry.at)}</span>
                   <span class="cfg-spacer" />
-                  <Show when={entry.kind === "save"}>
+                  <Show when={entry.kind === "save" && !entries().some((later) => later.kind === "rollback" && later.of === entry.id)}>
                     <ui.Button size="small" variant="ghost" icon="arrow-undo-down" onClick={() => void rollback(entry)}>
                       {t("history.rollbackButton")}
                     </ui.Button>

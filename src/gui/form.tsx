@@ -161,8 +161,10 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
     if (props.schema.deprecated) parts.push(t("field.deprecated"))
     if (props.schema.description) parts.push(sentence(props.schema.description))
     const limits: string[] = []
-    if (props.schema.minimum !== undefined) limits.push(`≥ ${props.schema.minimum}`)
-    if (props.schema.maximum !== undefined) limits.push(`≤ ${props.schema.maximum}`)
+    // The schema states the integer bounds of a plain number too (±2^53 − 1); those are no limit worth showing.
+    const real = (value: number | undefined): value is number => value !== undefined && Math.abs(value) < Number.MAX_SAFE_INTEGER
+    if (real(props.schema.minimum)) limits.push(`≥ ${props.schema.minimum}`)
+    if (real(props.schema.maximum)) limits.push(`≤ ${props.schema.maximum}`)
     if (limits.length) parts.push(t("field.range", { range: limits.join(", ") }))
     if (props.schema.default !== undefined && !origin()) parts.push(t("field.default", { value: show(props.schema.default) }))
     return parts.join(" ")
@@ -465,12 +467,15 @@ function Collection(props: FieldProps) {
       <Show when={entries().length === 0}>
         <p class="cfg-muted">{t("field.entries.none")}</p>
       </Show>
-      <For each={entries()}>
-        {([key, value]) => (
+      {/* Keyed by name, so an entry stays open while it is edited (each edit makes new entry values). */}
+      <For each={entries().map(([key]) => key)}>
+        {(key) => {
+          const value = () => (isObject(props.value) ? props.value[key] : undefined) as Json
+          return (
           <details class="cfg-entry">
             <summary>
               <span class="cfg-entry-name">{key}</span>
-              <span class="cfg-muted cfg-entry-summary">{summary(value)}</span>
+              <span class="cfg-muted cfg-entry-summary">{summary(value())}</span>
               <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeEntry", { key })} onClick={(event) => (event.preventDefault(), remove(key))} />
             </summary>
             <div class="cfg-entry-body">
@@ -482,10 +487,11 @@ function Collection(props: FieldProps) {
                   <input class="cfg-input cfg-mono" value={key} aria-label={t("field.mapKey", { name: key })} onChange={(event) => rename(key, event.currentTarget.value)} />
                 </div>
               </div>
-              <Field env={props.env} schema={item()} path={[...props.path, key]} name={key} value={value} inList={props.inList} bare onChange={(next) => update(key, next ?? {})} />
+              <Field env={props.env} schema={item()} path={[...props.path, key]} name={key} value={value()} inList={props.inList} bare onChange={(next) => update(key, next ?? {})} />
             </div>
           </details>
-        )}
+          )
+        }}
       </For>
       <div class="cfg-add">
         <input
