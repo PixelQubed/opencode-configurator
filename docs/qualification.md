@@ -85,3 +85,58 @@ The live global `opencode.json` was last modified 2026-12-05 06:20 (hash `74F6A5
 2026-12-04 08:57, both before this repository was created (07:11). The live service (PID 62480) and the review
 profile's service (3736) kept running. Another project's isolated Desktop (PID 48004) was running and was not
 touched.
+
+## M2 (2026-12-05)
+
+Same machine, versions and isolated profile as M1, branch `feat/m2-depth-and-polish`. The isolated profile's
+global `opencode.json` gained two MCP servers for this run: `echo`, a minimal stdio server in
+`.qualification/mcp-echo.mjs` (one tool, no network or files), and `broken`, whose command does not exist.
+
+### Automated checks
+
+| Check | Result |
+| --- | --- |
+| TypeScript (`tsc --noEmit`) | Passed |
+| Bun tests | 40 passed, 0 failed (158 assertions). New: merge rules of the remaining settings, comment-keeping removal, reordering, agent rules with a draft, the model catalogue never carrying credentials (the fake server returns an API key and an authorisation header), MCP status, connect, failure and refusal |
+| Vite build | `dist/gui-experimental.cjs`, 164 kB (48 kB gzip) |
+
+### Isolated Desktop
+
+| Check | Observed |
+| --- | --- |
+| Model catalogue | Models tab lists the server's 12 models under `opencode`, each with context, output, price ("free"), extra inputs, tools and variant count; a beta model is tagged Beta |
+| Model picker | Choosing DeepSeek V4.1 Flash Free showed "Server: context 200K · output 32K · free · also reads image · tools · 3 variants"; its variants were low, high and max; choosing high gave the draft `opencode/deepseek-v4.1-flash-free#high`. Discarded |
+| MCP status | `echo` Connected, `broken` Failed, in each entry's summary and body |
+| Disconnect, Connect on `echo` | Not connected, then Connected, each with a toast; the entry stayed open |
+| Connect on `broken` | Failed, with the server's error in the entry ("MCP server process exited with code 1: … is not recognized …") and an error toast |
+| Agent rules with a draft | Added `shell rm *` deny in global `opencode.json` without saving. Every agent showed "Includes unsaved changes"; Build's list showed the saved `shell *` as "This file #1" and the new rule as "Unsaved #2" at the place the server would put them; the tester gave "Deny: decided by rule 7 (shell rm *)" for `rm -rf /`. Discarded |
+| Keyboard | Section tabs move with the arrow keys and show a focus ring; Tab enters the panel. In a new rule, typing a pattern and pressing Tab moved to the same row's Effect select; Enter, arrow and Enter chose Deny; Tab moved on to Move up |
+
+Defects found in the Desktop run and fixed (each re-checked in the Desktop):
+
+| Defect | Fix |
+| --- | --- |
+| An MCP entry closed after Connect or Disconnect: the settings group rebuilt its rows whenever a value changed | Groups, lists, maps and rule lists are keyed by name or position, so rows (and keyboard focus) stay |
+| The variant select was blank for the default variant (an empty option value) | A non-empty value for "Default variant" |
+| With a draft, every rule of the edited file was marked unsaved, numbered by its place in the agent's whole list | Only rules the draft adds or changes are marked unsaved; the file's rules are numbered by their place in the file |
+
+### Screen reader
+
+No screen reader's speech could be observed in this run, so there was no screen-reader pass. Instead, a static
+review checked that every input, select, text area and icon button in `src/gui/` has an accessible name (a
+`<label for>`, an `aria-label` or the SDK's `label`); none lacked one. Issues and errors use `role="alert"` or
+`role="status"`. A pass with Narrator or NVDA remains open.
+
+### Not checked visually
+
+The comment-keeping removal and the reordering of list items (covered by unit tests), every section's layout
+again after M1, and a project scope.
+
+### Stable installation
+
+The live service (PID 62480) and the review profile's service (3736) kept running; the isolated Desktop and its
+server were stopped at the end by `desktop.ps1 -StopOnly`, which stops only processes carrying this profile's path.
+The live global `opencode.jsonc` is unchanged (2026-12-04 08:57). The live global `opencode.json` was modified at
+2026-12-05 15:14:43 (now `E33561E8F675…`, 3547 lines), after M1's record of 06:20 (`74F6A5AFCC19…`). Nothing in it
+comes from this work (no configurator path, test MCP server or test rule), and nothing in the isolated profile was
+written at that time; the change was made outside this work and was left as it is.

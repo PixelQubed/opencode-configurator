@@ -5,7 +5,7 @@ native Settings screens do not: agents and reasoning variants, providers and mod
 servers, skills and commands, compaction and context limits, the shell and background service, and the
 experimental flags the server supports.
 
-> Status: M1, development only (`0.1.0-dev.0`, private). Not published.
+> Status: M2, development only (`0.1.0-dev.0`, private). Not published.
 
 ## What it does
 
@@ -17,6 +17,8 @@ experimental flags the server supports.
   know and credentials stay as they are. Credentials are never shown or recorded.
 - **Previews every save** as a diff with when it applies (live, Desktop relaunch, or service restart), refuses
   stale or invalid edits, and keeps a history you can roll back.
+- **Shows what the server knows**: its model catalogue with limits, prices and capabilities, each MCP server's
+  connection status with Connect and Disconnect, and each agent's permission rules including unsaved edits.
 - **Diagnoses without changing anything**: settings the server ignores, invalid values, shadowed permission rules,
   unavailable models and variants.
 

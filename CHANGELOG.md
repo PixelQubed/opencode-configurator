@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — M2
+
+- Model catalogue with the server's limits, prices, capabilities and variants; the same facts under the model
+  picker and in provider model entries.
+- MCP server status, with Connect, Reconnect and Disconnect for the running server.
+- Each agent's effective permission rules include unsaved changes; the request tester uses them.
+- Comments stay with list items that are removed or reordered; lists are reordered item by item.
+- Merge rules verified for the remaining settings the server combines.
+- Fixes: entries and rows stay open, and keep keyboard focus, while being edited; the variant select shows
+  "Default variant" rather than a blank value.
+
 ## Unreleased — M1
 
 - Configuration settings page generated from the server's schema, with global and project scopes.

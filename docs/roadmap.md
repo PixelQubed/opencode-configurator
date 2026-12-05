@@ -3,7 +3,7 @@
 Each milestone ends with tests, a build and qualification in an isolated profile. Nothing is published without the
 owner's decision.
 
-## M1 — First functional configuration editor (this branch)
+## M1 — First functional configuration editor (delivered)
 
 | Area | Delivered |
 | --- | --- |
@@ -17,14 +17,16 @@ owner's decision.
 | Diagnostics | Parse errors, ignored and invalid settings, unknown settings, shadowed permission rules, unavailable models and variants, missing default agent, unknown shell, plain credentials in project files |
 | Service | `service.json` form with masked password and environment |
 
-## M2 — Depth and polish
+## M2 — Depth and polish (this branch)
 
-- Visual Desktop qualification of every section, including keyboard and screen-reader passes.
-- Per-agent effective permission view that includes unsaved changes.
-- Provider model catalogue (`providers.*.models`) with the server's model metadata.
-- MCP server status and a "test connection" action using the server's own MCP endpoints.
-- Comments kept with a removed list item; reordering lists item by item.
-- Merge rules for the settings still marked unverified.
+| Planned | Delivered |
+| --- | --- |
+| Visual Desktop qualification, keyboard and screen-reader passes | Desktop runs of the new MCP, Models and Permissions views; keyboard pass (section tabs by arrow keys, rule rows, selects, focus kept while editing). Screen reader: a static review of accessible names only, since no reader output could be observed (see [qualification](qualification.md)) |
+| Per-agent effective permissions with unsaved changes | Each agent's whole list as the server evaluates it, with the edited file's draft in its place; rules marked as from this file or unsaved; the request tester uses the same list |
+| Provider model catalogue | Catalogue of the server's models (limits, prices, inputs, capabilities, variants, status), facts under the model picker and in each `providers.*.models` entry; credentials the server returns with a model never reach the window |
+| MCP status and test connection | Status of each server from `GET /api/mcp`; Connect, Reconnect and Disconnect through the server's own MCP endpoints, which change the running server only |
+| Comments with removed items; item-by-item reordering | Comment lines directly above a removed item go with it; reordering moves whole items with their comments |
+| Merge rules still unverified | Verified from the 2.4.5 bundle for every setting the server combines; `share`, `username`, `enterprise`, `update` and `lsp` stay marked unverified because clients read them, not the server's configuration code |
 
 ## M3 — Wider configuration
 

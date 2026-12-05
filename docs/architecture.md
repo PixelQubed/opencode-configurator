@@ -6,7 +6,8 @@ Settings page (window)                Main process                           Ope
   src/gui/form.tsx    configurator.main  src/main/configurator.ts           /api/config  /api/model
   src/gui/models.tsx  snapshot           src/main/files.ts  (atomic write)  /api/agent  /api/config/shell
   src/gui/rules.tsx   preview / save     src/main/sidecar.ts                /api/project  /api/event (SSE)
-  src/gui/model.ts    history / rollback
+  src/gui/catalogue.tsx history / rollback                                  /api/mcp
+  src/gui/model.ts    mcpAction  ───────────────────────────────────────▶  POST /api/experimental/mcp/{name}/connect|disconnect
                       ◀── changed ──────  (server events, global folder watcher)
 ```
 
@@ -35,6 +36,19 @@ against temporary folders and a fake server, and was driven against a real 2.4.5
    it refuses and names the settings that changed.
 
 Credentials never leave the main process unmasked; the diff is redacted with every credential value in the file.
+
+## Server details
+
+- **Models.** `GET /api/model` returns each model with its settings, which can hold an API key and headers.
+  `src/core/models.ts` copies only descriptive fields (limits, cost, capabilities, inputs and outputs, variants,
+  status) into the snapshot, so credentials never reach the window.
+- **MCP.** `GET /api/mcp` gives each server's status. Connect and Disconnect call the server's experimental MCP
+  endpoints, which change only the running server, never a file. The configurator refuses a server the running
+  server does not list (an unsaved entry) and returns the status after the action, or the error with the current
+  status. It does not use the endpoint that adds a server at run time.
+- **Agent rules with a draft.** `withDraft` in `src/core/permissions.ts` finds the edited file's rules inside an
+  agent's list from `/api/agent` (all files' top-level rules, then all files' rules for the agent) and puts the
+  draft in their place. When the place cannot be found, the page shows the server's list and says so.
 
 ## Shared code with Extension Manager
 
