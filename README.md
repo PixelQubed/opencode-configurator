@@ -39,6 +39,7 @@ Add the checkout to an **isolated** profile's configuration as `"plugins": ["fil
 - [Architecture](docs/architecture.md)
 - [How OpenCode reads configuration](docs/precedence.md)
 - [Qualification](docs/qualification.md)
+- [Shared infrastructure proposals](docs/shared-infrastructure.md)
 
 ## Licence
 

@@ -1,5 +1,21 @@
 # Qualification
 
+## Isolated profile and reservations
+
+Other plugins are qualified on the same machine at the same time, so this profile reserves its own resources and
+the scripts refuse to start when another process holds one of its ports.
+
+| Resource | Reserved |
+| --- | --- |
+| Profile root | `P:\Git\tools\opencode-configurator\.qualification` (ignored by Git), used as `OPENCODE_DESKTOP_TEST_ROOT` |
+| Home, AppData, config, data, cache, state | Inside the profile root |
+| Headless server (`serve.ps1`) | `127.0.0.1:28990` |
+| Isolated Desktop's background service (`service.json`) | `127.0.0.1:28991` |
+| Processes stopped by `desktop.ps1` | Only those whose command lines (or every child's) carry the exact profile root |
+
+The plugin is listed only in this profile's global configuration. Nothing here is pushed, published or added to
+any other profile without the owner's approval.
+
 ## M1 (2026-12-05)
 
 Windows 11 x64, OpenCode CLI and Desktop 2.4.5, Bun 1.3.14, Node 24 (Desktop runtime), branch
