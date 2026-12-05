@@ -1,0 +1,58 @@
+/**
+ * Small pure helpers for the page: readable names for layers and keys, short value text, and where a value comes
+ * from (provenance) with this window's unsaved draft in place of the saved file.
+ */
+import { type Provenance, provenance } from "../core/merge"
+import type { Json, JsonObject } from "../shared/core/options"
+import type { LayerView, Snapshot } from "../types"
+
+/** `pruneNotificationType` and `tool_output` read "Prune notification type" and "Tool output". */
+export const humanise = (key: string) => {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** A value as one short line. */
+export function show(value: Json | undefined, limit = 80): string {
+  const text = value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value)
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text
+}
+
+const tail = (path: string, parts: number) => path.split(/[\\/]/).slice(-parts).join("/")
+
+/** A layer's short name: its kind, then the file's own name (with `.opencode/` when it is in that folder). */
+export function layerName(t: (key: string, params?: Record<string, unknown>) => string, layer: Pick<LayerView, "kind" | "path" | "id">): string {
+  const kind = t(`layer.${layer.kind}`)
+  if (!layer.path || layer.kind === "environment" || layer.kind === "explicit") return kind
+  if (layer.kind === "integration") return `${kind} ${tail(layer.path, 1)}`
+  return `${kind} ${tail(layer.path, layer.kind === "project-dir" ? 2 : 1)}`
+}
+
+export interface Origin extends Provenance {
+  /** Names of the earlier layers that set the unit. */
+  readonly fromNames: readonly string[]
+  /** Names of the later layers that set the unit. */
+  readonly byNames: readonly string[]
+}
+
+/**
+ * The layers' values in reading order, with `draft` in place of the edited file, and the edited file's index. Layers
+ * the server did not read count as setting nothing, except the edited one, which it reads once saved.
+ */
+export function layerValues(snapshot: Snapshot, file: string, draft: JsonObject): { values: (Json | undefined)[]; at: number } {
+  const at = snapshot.layers.findIndex((layer) => layer.editable && layer.path === file)
+  return { at, values: snapshot.layers.map((layer, index) => (index === at ? draft : layer.read ? layer.server ?? layer.file : undefined)) }
+}
+
+export function originOf(
+  t: (key: string, params?: Record<string, unknown>) => string,
+  snapshot: Snapshot,
+  values: readonly (Json | undefined)[],
+  at: number,
+  path: readonly string[],
+): Origin | undefined {
+  if (at < 0) return undefined
+  const found = provenance(values, at, path)
+  const name = (index: number) => layerName(t, snapshot.layers[index]!)
+  return { ...found, fromNames: found.from.map(name), byNames: found.by.map(name) }
+}

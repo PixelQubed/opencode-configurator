@@ -1,0 +1,1810 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "opencode HttpApi",
+  "version": "0.0.1",
+  "description": "Experimental HttpApi surface for selected instance routes."
+ },
+ "components": {
+  "schemas": {
+   "Config.AgentEncoded": {
+    "type": "object",
+    "properties": {
+     "model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Config.ModelShort"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "providerID": {
+          "type": "string",
+          "pattern": "^[^/#]+$"
+         },
+         "model": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         },
+         "variant": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         }
+        },
+        "required": [
+         "providerID",
+         "model"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "request": {
+      "type": "object",
+      "properties": {
+       "headers": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       },
+       "body": {
+        "type": "object"
+       }
+      },
+      "additionalProperties": false
+     },
+     "system": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "subagent",
+       "primary",
+       "all"
+      ]
+     },
+     "hidden": {
+      "type": "boolean"
+     },
+     "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "steps": {
+      "type": "integer",
+      "maximum": 9007199254740991,
+      "exclusiveMinimum": 0
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "permissions": {
+      "$ref": "#/components/schemas/Permission.Ruleset"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.CommandEncoded": {
+    "type": "object",
+    "properties": {
+     "template": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "agent": {
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Config.ModelShort"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "providerID": {
+          "type": "string",
+          "pattern": "^[^/#]+$"
+         },
+         "model": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         },
+         "variant": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         }
+        },
+        "required": [
+         "providerID",
+         "model"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "subagent": {
+      "type": "boolean"
+     },
+     "subtask": {
+      "type": "boolean",
+      "description": "Deprecated alias for subagent."
+     }
+    },
+    "required": [
+     "template"
+    ],
+    "additionalProperties": false
+   },
+   "Config.Compaction.Percent": {
+    "type": "string",
+    "pattern": "^([1-9]\\d?(\\.\\d+)?)%$"
+   },
+   "Config.Formatter.EntryEncoded": {
+    "type": "object",
+    "properties": {
+     "disabled": {
+      "type": "boolean"
+     },
+     "command": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "environment": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "extensions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.InfoEncoded": {
+    "type": "object",
+    "properties": {
+     "$schema": {
+      "type": "string"
+     },
+     "shell": {
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Config.ModelShort"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "providerID": {
+          "type": "string",
+          "pattern": "^[^/#]+$"
+         },
+         "model": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         },
+         "variant": {
+          "type": "string",
+          "pattern": "^[^#]+$"
+         }
+        },
+        "required": [
+         "providerID",
+         "model"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "default_agent": {
+      "type": "string"
+     },
+     "update": {
+      "type": "string",
+      "enum": [
+       "disable",
+       "notify",
+       "auto"
+      ]
+     },
+     "share": {
+      "type": "string",
+      "enum": [
+       "manual",
+       "auto",
+       "disabled"
+      ]
+     },
+     "enterprise": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     },
+     "username": {
+      "type": "string"
+     },
+     "timezone": {
+      "type": "string"
+     },
+     "automations": {
+      "type": "boolean"
+     },
+     "permissions": {
+      "$ref": "#/components/schemas/Permission.Ruleset"
+     },
+     "policies": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "action": {
+         "type": "string",
+         "enum": [
+          "provider.use",
+          "tool.use",
+          "experimental.tool.auto",
+          "experimental.permission.save",
+          "integration.connect",
+          "integration.use",
+          "mcp.use",
+          "skill.use",
+          "plugin.use",
+          "websearch.use"
+         ]
+        },
+        "resource": {
+         "type": "string"
+        },
+        "effect": {
+         "type": "string",
+         "enum": [
+          "allow",
+          "deny"
+         ]
+        }
+       },
+       "required": [
+        "action",
+        "resource",
+        "effect"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "agents": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Config.AgentEncoded"
+      }
+     },
+     "snapshots": {
+      "type": "boolean"
+     },
+     "watcher": {
+      "type": "object",
+      "properties": {
+       "ignore": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "formatter": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "object",
+        "additionalProperties": {
+         "$ref": "#/components/schemas/Config.Formatter.EntryEncoded"
+        }
+       }
+      ]
+     },
+     "lsp": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "object",
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "disabled": {
+             "type": "boolean",
+             "enum": [
+              true
+             ]
+            }
+           },
+           "required": [
+            "disabled"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "$ref": "#/components/schemas/Config.LSP.ServerEncoded"
+          }
+         ]
+        }
+       }
+      ]
+     },
+     "media": {
+      "type": "object",
+      "properties": {
+       "image": {
+        "type": "object",
+        "properties": {
+         "auto_resize": {
+          "type": "boolean"
+         },
+         "max_width": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         },
+         "max_height": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         },
+         "max_base64_bytes": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false
+     },
+     "tool_output": {
+      "type": "object",
+      "properties": {
+       "max_lines": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       },
+       "max_bytes": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       }
+      },
+      "additionalProperties": false
+     },
+     "mcp": {
+      "type": "object",
+      "properties": {
+       "timeout": {
+        "type": "object",
+        "properties": {
+         "startup": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         },
+         "catalog": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         },
+         "execution": {
+          "type": "integer",
+          "maximum": 9007199254740991,
+          "exclusiveMinimum": 0
+         }
+        },
+        "additionalProperties": false
+       },
+       "servers": {
+        "type": "object",
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Mcp.LocalConfigEncoded"
+          },
+          {
+           "$ref": "#/components/schemas/Mcp.RemoteConfigEncoded"
+          }
+         ]
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "compaction": {
+      "type": "object",
+      "properties": {
+       "auto": {
+        "type": "boolean"
+       },
+       "background": {
+        "type": "boolean"
+       },
+       "keep": {
+        "type": "object",
+        "properties": {
+         "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        },
+        "additionalProperties": false
+       },
+       "buffer": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Config.Compaction.Percent"
+         },
+         {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "skills": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "commands": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Config.CommandEncoded"
+      }
+     },
+     "instructions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "references": {
+      "type": "object",
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "$ref": "#/components/schemas/Config.Reference.GitEncoded"
+        },
+        {
+         "$ref": "#/components/schemas/Config.Reference.LocalEncoded"
+        }
+       ]
+      }
+     },
+     "websearch": {
+      "anyOf": [
+       {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       },
+       {
+        "$ref": "#/components/schemas/ConfigWebSearch.InfoEncoded"
+       }
+      ]
+     },
+     "plugins": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "$ref": "#/components/schemas/Config.Plugin.EntryEncoded"
+        }
+       ]
+      }
+     },
+     "worktree": {
+      "$ref": "#/components/schemas/Config.Worktree"
+     },
+     "warming": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "$ref": "#/components/schemas/Config.WarmingEncoded"
+       }
+      ]
+     },
+     "providers": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Config.ProviderEncoded"
+      }
+     },
+     "experimental": {
+      "type": "object",
+      "properties": {
+       "portable_shell_scanner": {
+        "type": "boolean"
+       },
+       "codemode_vm": {
+        "type": "boolean"
+       },
+       "all_flags": {
+        "type": "boolean"
+       },
+       "todo": {
+        "type": "boolean"
+       },
+       "media_blob": {
+        "type": "boolean"
+       },
+       "artifacts": {
+        "type": "boolean"
+       },
+       "console_watches": {
+        "type": "boolean"
+       },
+       "model_speeds": {
+        "type": "boolean"
+       },
+       "full_codemode": {
+        "type": "boolean"
+       },
+       "codemode_agents": {
+        "type": "boolean"
+       },
+       "machines": {
+        "type": "boolean"
+       },
+       "home_memory": {
+        "type": "boolean"
+       },
+       "project_overlay": {
+        "type": "boolean"
+       },
+       "opencode_api": {
+        "type": "boolean"
+       },
+       "mcp_skills": {
+        "type": "boolean"
+       },
+       "compaction_jobs": {
+        "type": "boolean"
+       },
+       "sqlite_fts": {
+        "type": "boolean"
+       },
+       "google_ai_plan": {
+        "type": "boolean"
+       },
+       "browser_stream_tunnel": {
+        "type": "boolean"
+       },
+       "video_generate": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "model": {
+            "anyOf": [
+             {
+              "$ref": "#/components/schemas/Config.ModelShort"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "providerID": {
+                "type": "string",
+                "pattern": "^[^/#]+$"
+               },
+               "model": {
+                "type": "string",
+                "pattern": "^[^#]+$"
+               },
+               "variant": {
+                "type": "string",
+                "pattern": "^[^#]+$"
+               }
+              },
+              "required": [
+               "providerID",
+               "model"
+              ],
+              "additionalProperties": false
+             }
+            ]
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "part_rows": {
+        "type": "boolean"
+       },
+       "image_generate": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "model": {
+            "anyOf": [
+             {
+              "$ref": "#/components/schemas/Config.ModelShort"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "providerID": {
+                "type": "string",
+                "pattern": "^[^/#]+$"
+               },
+               "model": {
+                "type": "string",
+                "pattern": "^[^#]+$"
+               },
+               "variant": {
+                "type": "string",
+                "pattern": "^[^#]+$"
+               }
+              },
+              "required": [
+               "providerID",
+               "model"
+              ],
+              "additionalProperties": false
+             }
+            ]
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "subagent_depth": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "location_idle_timeout": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "boolean",
+          "enum": [
+           false
+          ]
+         }
+        ]
+       },
+       "policies": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "action": {
+           "type": "string",
+           "enum": [
+            "provider.use",
+            "tool.use",
+            "experimental.tool.auto",
+            "experimental.permission.save",
+            "integration.connect",
+            "integration.use",
+            "mcp.use",
+            "skill.use",
+            "plugin.use",
+            "websearch.use"
+           ]
+          },
+          "resource": {
+           "type": "string"
+          },
+          "effect": {
+           "type": "string",
+           "enum": [
+            "allow",
+            "deny"
+           ]
+          }
+         },
+         "required": [
+          "action",
+          "resource",
+          "effect"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.LSP.ServerEncoded": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "extensions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "env": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "initialization": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "Config.Model.Capabilities": {
+    "type": "object",
+    "properties": {
+     "tools": {
+      "type": "boolean"
+     },
+     "freeform": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Tool.FreeformFormat"
+      }
+     },
+     "input": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "output": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "temperature": {
+      "type": "boolean"
+     },
+     "reasoning": {
+      "$ref": "#/components/schemas/Config.Model.Reasoning"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.Model.CostEncoded": {
+    "type": "object",
+    "properties": {
+     "tier": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "context"
+        ]
+       },
+       "size": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "required": [
+       "type",
+       "size"
+      ],
+      "additionalProperties": false
+     },
+     "input": {
+      "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+     },
+     "output": {
+      "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+     },
+     "cache": {
+      "type": "object",
+      "properties": {
+       "read": {
+        "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+       },
+       "write": {
+        "$ref": "#/components/schemas/Money.USDPerMillionTokens"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "input",
+     "output"
+    ],
+    "additionalProperties": false
+   },
+   "Config.Model.Reasoning": {
+    "anyOf": [
+     {
+      "type": "object",
+      "properties": {
+       "supported": {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       }
+      },
+      "required": [
+       "supported"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "supported": {
+        "type": "boolean",
+        "enum": [
+         true
+        ]
+       },
+       "toggle": {
+        "type": "boolean"
+       },
+       "effort": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "budget": {
+        "type": "object",
+        "properties": {
+         "min": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         },
+         "max": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "supported"
+      ],
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Config.Model.Settings": {
+    "type": "object",
+    "properties": {
+     "compaction": {
+      "$ref": "#/components/schemas/Provider.Compaction"
+     },
+     "cache": {
+      "$ref": "#/components/schemas/Provider.Cache"
+     },
+     "encoding": {
+      "$ref": "#/components/schemas/Provider.Encoding"
+     }
+    },
+    "allOf": [
+     {
+      "type": "object",
+      "additionalProperties": {
+       "anyOf": [
+        {},
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "Config.Model.VariantSettings": {
+    "type": "object",
+    "properties": {
+     "compaction": {
+      "$ref": "#/components/schemas/Provider.Compaction"
+     },
+     "encoding": {
+      "$ref": "#/components/schemas/Provider.Encoding"
+     }
+    },
+    "allOf": [
+     {
+      "type": "object",
+      "additionalProperties": {
+       "anyOf": [
+        {},
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "Config.ModelEncoded": {
+    "type": "object",
+    "properties": {
+     "modelID": {
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/Model.Type"
+     },
+     "family": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "releaseDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$",
+      "description": "Release date as YYYY-MM-DD or YYYY-MM"
+     },
+     "compatibility": {
+      "$ref": "#/components/schemas/Model.Compatibility"
+     },
+     "package": {
+      "type": "string"
+     },
+     "settings": {
+      "$ref": "#/components/schemas/Config.Model.Settings"
+     },
+     "headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "body": {
+      "type": "object"
+     },
+     "capabilities": {
+      "$ref": "#/components/schemas/Config.Model.Capabilities"
+     },
+     "variants": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "settings": {
+         "$ref": "#/components/schemas/Config.Model.VariantSettings"
+        },
+        "headers": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        },
+        "body": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "id"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "cost": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Config.Model.CostEncoded"
+       },
+       {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Config.Model.CostEncoded"
+        }
+       }
+      ]
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "limit": {
+      "type": "object",
+      "properties": {
+       "context": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "input": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "output": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.ModelShort": {
+    "type": "string",
+    "pattern": "^[^/#]+\\/[^#]+(?:#[^#]+)?$"
+   },
+   "Config.Plugin.EntryEncoded": {
+    "type": "object",
+    "properties": {
+     "package": {
+      "type": "string"
+     },
+     "options": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "package"
+    ],
+    "additionalProperties": false
+   },
+   "Config.Provider.Settings": {
+    "type": "object",
+    "properties": {
+     "timeout": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       }
+      ]
+     },
+     "headerTimeout": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       }
+      ]
+     },
+     "chunkTimeout": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       }
+      ]
+     },
+     "compaction": {
+      "$ref": "#/components/schemas/Provider.Compaction"
+     },
+     "cache": {
+      "$ref": "#/components/schemas/Provider.Cache"
+     },
+     "transport": {
+      "$ref": "#/components/schemas/Provider.Transport"
+     },
+     "encoding": {
+      "$ref": "#/components/schemas/Provider.Encoding"
+     },
+     "tls": {
+      "$ref": "#/components/schemas/Provider.Tls"
+     }
+    },
+    "allOf": [
+     {
+      "type": "object",
+      "additionalProperties": {
+       "anyOf": [
+        {},
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "Config.ProviderEncoded": {
+    "type": "object",
+    "properties": {
+     "canonical": {
+      "$ref": "#/components/schemas/Provider.ID"
+     },
+     "name": {
+      "type": "string"
+     },
+     "env": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "package": {
+      "type": "string"
+     },
+     "compatibility": {
+      "$ref": "#/components/schemas/Provider.Compatibility"
+     },
+     "settings": {
+      "$ref": "#/components/schemas/Config.Provider.Settings"
+     },
+     "headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "body": {
+      "type": "object"
+     },
+     "models": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Config.ModelEncoded"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.Reference.GitEncoded": {
+    "type": "object",
+    "properties": {
+     "repository": {
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "hidden": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "repository"
+    ],
+    "additionalProperties": false
+   },
+   "Config.Reference.LocalEncoded": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "hidden": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "Config.WarmingEncoded": {
+    "type": "object",
+    "properties": {
+     "prompt": {
+      "type": "string"
+     },
+     "interval": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "auto"
+        ]
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "duration": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Config.Worktree": {
+    "type": "object",
+    "properties": {
+     "directory": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "directory"
+    ],
+    "additionalProperties": false
+   },
+   "ConfigWebSearch.InfoEncoded": {
+    "type": "object",
+    "properties": {
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "random"
+        ],
+        "description": "Reuse a randomly selected provider until it is rate limited, then switch to another available provider."
+       },
+       {
+        "$ref": "#/components/schemas/WebSearch.ID"
+       }
+      ]
+     }
+    },
+    "required": [
+     "provider"
+    ],
+    "additionalProperties": false
+   },
+   "Mcp.LocalConfigEncoded": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "local"
+      ]
+     },
+     "command": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cwd": {
+      "type": "string"
+     },
+     "environment": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "codemode": {
+      "type": "boolean"
+     },
+     "timeout": {
+      "type": "object",
+      "properties": {
+       "startup": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       },
+       "catalog": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       },
+       "execution": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       }
+      },
+      "additionalProperties": false
+     },
+     "protocol": {
+      "$ref": "#/components/schemas/Mcp.Protocol"
+     },
+     "pool": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "type",
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "Mcp.OAuthConfigEncoded": {
+    "type": "object",
+    "properties": {
+     "client_id": {
+      "type": "string"
+     },
+     "client_secret": {
+      "type": "string"
+     },
+     "scope": {
+      "type": "string"
+     },
+     "callback_port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+     },
+     "redirect_uri": {
+      "type": "string"
+     },
+     "auth_server_metadata_url": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Mcp.Protocol": {
+    "type": "string",
+    "enum": [
+     "legacy",
+     "auto",
+     "2026-07-28"
+    ],
+    "description": "MCP protocol negotiation. \"auto\" (default) probes for the 2026-07-28 revision and falls back to legacy when the server does not support it. \"legacy\" opens with the initialize handshake and speaks protocol revisions up to 2025-11-25. \"2026-07-28\" requires that revision and fails otherwise."
+   },
+   "Mcp.RemoteConfigEncoded": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "remote"
+      ]
+     },
+     "url": {
+      "type": "string"
+     },
+     "headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "oauth": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Mcp.OAuthConfigEncoded"
+       },
+       {
+        "type": "boolean",
+        "enum": [
+         false
+        ]
+       }
+      ]
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "codemode": {
+      "type": "boolean"
+     },
+     "timeout": {
+      "type": "object",
+      "properties": {
+       "startup": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       },
+       "catalog": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       },
+       "execution": {
+        "type": "integer",
+        "maximum": 9007199254740991,
+        "exclusiveMinimum": 0
+       }
+      },
+      "additionalProperties": false
+     },
+     "protocol": {
+      "$ref": "#/components/schemas/Mcp.Protocol"
+     },
+     "pool": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "type",
+     "url"
+    ],
+    "additionalProperties": false
+   },
+   "Model.CacheFormat": {
+    "type": "string",
+    "enum": [
+     "anthropic",
+     "alibaba"
+    ]
+   },
+   "Model.Compatibility": {
+    "type": "object",
+    "properties": {
+     "reasoningField": {
+      "$ref": "#/components/schemas/Model.ReasoningField"
+     },
+     "requireReasoning": {
+      "type": "boolean"
+     },
+     "maxTokensField": {
+      "$ref": "#/components/schemas/Model.MaxTokensField"
+     },
+     "requireFinishReason": {
+      "type": "boolean"
+     },
+     "requireAssistantAfterTool": {
+      "type": "boolean"
+     },
+     "supportsPromptCacheKey": {
+      "type": "boolean"
+     },
+     "streamUsage": {
+      "type": "boolean"
+     },
+     "cacheFormat": {
+      "$ref": "#/components/schemas/Model.CacheFormat"
+     },
+     "requireSignature": {
+      "type": "boolean"
+     },
+     "supportsThinkingBlockBinding": {
+      "type": "boolean"
+     },
+     "supportsEffortUpdates": {
+      "type": "boolean"
+     },
+     "supportsSystemUpdates": {
+      "type": "boolean"
+     },
+     "mediaInput": {
+      "$ref": "#/components/schemas/Model.MediaInput"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Model.MaxTokensField": {
+    "type": "string",
+    "enum": [
+     "max_completion_tokens",
+     "max_tokens"
+    ]
+   },
+   "Model.MediaInput": {
+    "type": "string",
+    "enum": [
+     "assets",
+     "state",
+     "root"
+    ]
+   },
+   "Model.ReasoningField": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "reasoning",
+       "reasoning_content",
+       "reasoning_text"
+      ]
+     },
+     {
+      "type": "string"
+     }
+    ]
+   },
+   "Model.Type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "chat",
+       "decision",
+       "image",
+       "video",
+       "realtime",
+       "embedding",
+       "transcription"
+      ]
+     },
+     {
+      "type": "string"
+     }
+    ]
+   },
+   "Money.USDPerMillionTokens": {
+    "type": "number"
+   },
+   "Permission.Effect": {
+    "type": "string",
+    "enum": [
+     "allow",
+     "deny",
+     "ask"
+    ]
+   },
+   "Permission.Rule": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "resource": {
+      "type": "string"
+     },
+     "effect": {
+      "$ref": "#/components/schemas/Permission.Effect"
+     }
+    },
+    "required": [
+     "action",
+     "resource",
+     "effect"
+    ],
+    "additionalProperties": false
+   },
+   "Permission.Ruleset": {
+    "type": "array",
+    "items": {
+     "$ref": "#/components/schemas/Permission.Rule"
+    }
+   },
+   "Provider.Cache": {
+    "type": "object",
+    "properties": {
+     "ttl": {
+      "$ref": "#/components/schemas/Provider.CacheTTL"
+     },
+     "warming": {
+      "$ref": "#/components/schemas/Provider.CacheWarming"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Provider.CacheTTL": {
+    "type": "string",
+    "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?(?:ms|s|m|h|d)$"
+   },
+   "Provider.CacheWarming": {
+    "anyOf": [
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "interval": {
+        "anyOf": [
+         {
+          "type": "string",
+          "enum": [
+           "auto"
+          ]
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "duration": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Provider.Compaction": {
+    "anyOf": [
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "summary"
+        ]
+       }
+      },
+      "required": [
+       "type"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "native"
+        ]
+       }
+      },
+      "required": [
+       "type"
+      ],
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Provider.Compatibility": {
+    "type": "object",
+    "properties": {
+     "reasoningField": {
+      "$ref": "#/components/schemas/Model.ReasoningField"
+     },
+     "requireReasoning": {
+      "type": "boolean"
+     },
+     "maxTokensField": {
+      "$ref": "#/components/schemas/Model.MaxTokensField"
+     },
+     "requireFinishReason": {
+      "type": "boolean"
+     },
+     "requireAssistantAfterTool": {
+      "type": "boolean"
+     },
+     "supportsPromptCacheKey": {
+      "type": "boolean"
+     },
+     "streamUsage": {
+      "type": "boolean"
+     },
+     "cacheFormat": {
+      "$ref": "#/components/schemas/Model.CacheFormat"
+     },
+     "requireSignature": {
+      "type": "boolean"
+     },
+     "mediaInput": {
+      "$ref": "#/components/schemas/Model.MediaInput"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Provider.Encoding": {
+    "type": "string",
+    "enum": [
+     "zstd",
+     "gzip",
+     "none"
+    ]
+   },
+   "Provider.ID": {
+    "type": "string"
+   },
+   "Provider.Tls": {
+    "type": "object",
+    "properties": {
+     "cert": {
+      "type": "string",
+      "description": "PEM client certificate, usually `{file:/path/to/client.pem}`"
+     },
+     "key": {
+      "type": "string",
+      "description": "PEM private key, usually `{file:/path/to/client.key}`"
+     },
+     "passphrase": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "cert",
+     "key"
+    ],
+    "additionalProperties": false
+   },
+   "Provider.Transport": {
+    "type": "string",
+    "enum": [
+     "http",
+     "websocket"
+    ]
+   },
+   "Tool.FreeformFormat": {
+    "type": "string",
+    "enum": [
+     "text",
+     "regex",
+     "lark"
+    ]
+   },
+   "WebSearch.ID": {
+    "type": "string"
+   }
+  }
+ }
+}

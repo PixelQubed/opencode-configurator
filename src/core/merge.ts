@@ -1,0 +1,169 @@
+/**
+ * How OpenCode 2.4.5 combines configuration documents, and where each value comes from.
+ *
+ * The server keeps every document it read, in order (lowest precedence first: managed policies, integrations,
+ * global `opencode.json`, global `opencode.jsonc`, `$OPENCODE_CONFIG`, project files from the outermost folder in,
+ * project `.opencode` folders, `$OPENCODE_CONFIG_CONTENT`, managed system files). It never builds one merged document:
+ * each part of the server reads the list and combines its own section. The rules below are the ones those parts
+ * apply, read from the 2.4.5 server bundle (see docs/precedence.md). A setting without a verified rule is treated as
+ * "the last document that sets it wins", and says so (`verified: false`).
+ */
+import type { Json, JsonObject } from "../shared/core/options"
+
+export type Rule =
+  /** The last document that sets the value wins, whole: a later object replaces an earlier one entirely. */
+  | { readonly kind: "last"; readonly verified: boolean }
+  /** An object whose fields are combined one by one (each field by its own rule). */
+  | { readonly kind: "fields"; readonly verified: boolean; readonly fields?: Readonly<Record<string, Rule>>; readonly other?: Rule }
+  /** A map of named entries (agents, MCP servers); each entry is combined by `item`. */
+  | { readonly kind: "entries"; readonly verified: boolean; readonly item: Rule }
+  /** Lists are joined in document order: later items come after earlier ones. */
+  | { readonly kind: "append"; readonly verified: boolean }
+  /** Lists are joined in document order, each distinct item once. */
+  | { readonly kind: "union"; readonly verified: boolean }
+
+const last = (verified = true): Rule => ({ kind: "last", verified })
+const append: Rule = { kind: "append", verified: true }
+const union: Rule = { kind: "union", verified: true }
+
+/** Agents: each field of each agent by the last document that sets it; permissions add to the agent's list. */
+const agent: Rule = {
+  kind: "fields",
+  verified: true,
+  fields: {
+    permissions: append,
+    request: { kind: "fields", verified: true, fields: { headers: { kind: "entries", verified: true, item: last() }, body: { kind: "entries", verified: true, item: last() } } },
+  },
+  other: last(),
+}
+
+/** The top-level settings with a rule read from the 2.4.5 code; anything else is `last` unverified. */
+export const RULES: Readonly<Record<string, Rule>> = {
+  permissions: append,
+  plugins: append,
+  instructions: union,
+  skills: union,
+  model: last(),
+  default_agent: last(),
+  websearch: last(),
+  /** The last document with an `experimental` object decides every flag; earlier objects are ignored whole. */
+  experimental: last(),
+  compaction: { kind: "fields", verified: true, other: last() },
+  watcher: { kind: "fields", verified: true, fields: { ignore: append }, other: last() },
+  agents: { kind: "entries", verified: true, item: agent },
+  commands: { kind: "entries", verified: true, item: last() },
+  mcp: { kind: "fields", verified: true, fields: { timeout: { kind: "fields", verified: true, other: last() }, servers: { kind: "entries", verified: true, item: last() } }, other: last(false) },
+}
+
+export const ROOT_RULE: Rule = { kind: "fields", verified: true, fields: RULES, other: last(false) }
+
+/** The rule for the value at `path`. */
+export function ruleAt(path: readonly string[], root: Rule = ROOT_RULE): Rule {
+  let rule = root
+  for (const key of path) {
+    if (rule.kind === "fields") rule = rule.fields?.[key] ?? rule.other ?? last(false)
+    else if (rule.kind === "entries") rule = rule.item
+    else return rule
+  }
+  return rule
+}
+
+/**
+ * The part of `path` that the server combines as one unit: the path itself inside objects combined field by field,
+ * or the nearest enclosing setting that is replaced whole or joined as a list. Setting `experimental.todo` in a file
+ * is overridden by any later file that sets `experimental` at all, because `experimental` is one unit.
+ */
+export function unitOf(path: readonly string[], root: Rule = ROOT_RULE): { path: readonly string[]; rule: Rule } {
+  let rule = root
+  for (let index = 0; index < path.length; index++) {
+    if (rule.kind === "last" || rule.kind === "append" || rule.kind === "union") return { path: path.slice(0, index), rule }
+    rule = rule.kind === "fields" ? rule.fields?.[path[index]!] ?? rule.other ?? last(false) : rule.item
+  }
+  return { path, rule }
+}
+
+const isObject = (value: unknown): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value)
+
+export function valueAt(value: Json | undefined, path: readonly string[]): Json | undefined {
+  let current = value
+  for (const key of path) {
+    if (!isObject(current)) return undefined
+    current = current[key]
+  }
+  return current
+}
+
+/** Combines the values of several documents (lowest precedence first) by a rule. */
+export function combine(values: readonly (Json | undefined)[], rule: Rule = ROOT_RULE): Json | undefined {
+  const present = values.filter((value) => value !== undefined)
+  if (present.length === 0) return undefined
+  switch (rule.kind) {
+    case "last":
+      return present[present.length - 1]
+    case "append":
+      return present.flatMap((value) => (Array.isArray(value) ? value : []))
+    case "union": {
+      const seen = new Set<string>()
+      const out: Json[] = []
+      for (const value of present) for (const item of Array.isArray(value) ? value : []) if (!seen.has(JSON.stringify(item))) (seen.add(JSON.stringify(item)), out.push(item))
+      return out
+    }
+    case "fields":
+    case "entries": {
+      const objects = present.filter(isObject)
+      if (objects.length === 0) return present[present.length - 1]
+      const out: JsonObject = {}
+      for (const key of new Set(objects.flatMap((value) => Object.keys(value)))) {
+        const child = rule.kind === "fields" ? rule.fields?.[key] ?? rule.other ?? last(false) : rule.item
+        const combined = combine(objects.map((value) => value[key]), child)
+        if (combined !== undefined) out[key] = combined
+      }
+      return out
+    }
+  }
+}
+
+/**
+ * Where the value at `path` comes from, seen from one document (`at`, an index into `values`):
+ * - `default`: no document sets it; the server's own default applies.
+ * - `configured`: this document sets it and no later document replaces it, so it is in effect.
+ * - `overridden`: this document sets it, but a later document replaces it (listed in `by`).
+ * - `inherited`: this document does not set it; an earlier one does (`from`), and its value is in effect unless a
+ *   later one replaces it (then `by` is set as well).
+ * - `adds`: a list setting this document adds to; `from` and `by` name the other documents that add items.
+ * - `elsewhere`: this document does not set it, and only later documents do (`by`).
+ */
+export type State = "default" | "configured" | "overridden" | "inherited" | "adds" | "elsewhere"
+
+export interface Provenance {
+  readonly state: State
+  /** Earlier documents (indexes) that set the unit. */
+  readonly from: readonly number[]
+  /** Later documents (indexes) that set the unit. */
+  readonly by: readonly number[]
+  /** The setting's unit, when the path is inside one (see `unitOf`). */
+  readonly unit: readonly string[]
+  readonly rule: Rule
+  /** The value in effect, combined over every document. */
+  readonly effective: Json | undefined
+}
+
+export function provenance(values: readonly (Json | undefined)[], at: number, path: readonly string[], root: Rule = ROOT_RULE): Provenance {
+  const unit = unitOf(path, root)
+  const setsUnit = values.map((value) => valueAt(value, unit.path) !== undefined)
+  // A unit replaced whole that this document sets itself hides whatever earlier documents put in it.
+  const hides = unit.rule.kind === "last" && unit.path.length < path.length && setsUnit[at] === true
+  const from = hides ? [] : setsUnit.flatMap((set, index) => (set && index < at ? [index] : []))
+  const by = setsUnit.flatMap((set, index) => (set && index > at ? [index] : []))
+  const own = valueAt(values[at], path) !== undefined
+  const effective = valueAt(combine(values, root), path)
+  const list = unit.rule.kind === "append" || unit.rule.kind === "union"
+  // An object combined field by field (a group such as `compaction`) is never replaced as a whole.
+  const merged = unit.rule.kind === "fields" || unit.rule.kind === "entries"
+  let state: State
+  if (own) state = list ? "adds" : by.length > 0 && !merged ? "overridden" : "configured"
+  else if (from.length > 0) state = list ? "adds" : "inherited"
+  else if (by.length > 0) state = "elsewhere"
+  else state = "default"
+  return { state, from, by, unit: unit.path, rule: unit.rule, effective }
+}

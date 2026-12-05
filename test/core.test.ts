@@ -1,0 +1,195 @@
+import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { join } from "node:path"
+import { validate, type Json } from "../src/shared/core/options"
+import { combine, provenance, ruleAt, unitOf } from "../src/core/merge"
+import { covers, evaluate, matches, shadowed } from "../src/core/permissions"
+import { availability, formatModel, parseModel } from "../src/core/models"
+import { configSchema, discriminator, schemaAt } from "../src/core/schema"
+import { diffLines, redact } from "../src/core/diff"
+import { record, rollbackPlan, sensitive } from "../src/core/history"
+import { maskDocument } from "../src/core/secrets"
+import { SERVICE_SCHEMA } from "../src/core/service"
+import { appliesFor } from "../src/core/applies"
+import { applyMinimal, listSteps } from "../src/core/list-edit"
+import { parseJsonc } from "../src/shared/core/jsonc-edit"
+
+const fixture = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "openapi-config-2.4.5.json"), "utf8"))
+
+describe("shared modules", () => {
+  test("are unchanged copies of the recorded Extension Manager files", () => {
+    const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "src", "shared", "SOURCE.json"), "utf8")) as { files: Record<string, string> }
+    for (const [file, hash] of Object.entries(manifest.files)) {
+      const actual = createHash("sha256").update(readFileSync(join(import.meta.dir, "..", "src", "shared", file))).digest("hex")
+      expect({ file, hash: actual }).toEqual({ file, hash })
+    }
+  })
+})
+
+describe("schema from the 2.4.5 OpenAPI document", () => {
+  const schema = configSchema(fixture, "2.4.5")
+  test("dereferences every shape", () => {
+    expect(schema.unresolved).toEqual([])
+    expect(JSON.stringify(schema.root)).not.toContain("$ref")
+    expect(Object.keys(schema.root.properties ?? {})).toContain("permissions")
+    expect(schemaAt(schema.root, ["agents", "build", "mode"])?.enum).toEqual(["subagent", "primary", "all"])
+    expect(schemaAt(schema.root, ["permissions"])?.items?.properties?.effect?.enum).toEqual(["allow", "deny", "ask"])
+  })
+  test("MCP servers are a union told apart by type", () => {
+    const server = schemaAt(schema.root, ["mcp", "servers", "x"])!
+    expect(discriminator(server)?.options.map((option) => option.value).sort()).toEqual(["local", "remote"])
+  })
+  test("validates real values", () => {
+    expect(validate({ compaction: { auto: true }, default_agent: "build" }, schema.root).issues).toEqual([])
+    const issues = validate({ compaction: { auto: "yes" }, mystery: 1 }, schema.root).issues
+    expect(issues.some((issue) => issue.path === "/compaction/auto")).toBe(true)
+    expect(issues.find((issue) => issue.path === "/mystery")?.undeclared).toBe(true)
+  })
+  test("refuses a document without the configuration schema", () => {
+    expect(() => configSchema({ components: { schemas: {} } }, "x")).toThrow()
+  })
+})
+
+describe("merge rules", () => {
+  test("experimental is replaced whole by the last document that sets it", () => {
+    expect(combine([{ experimental: { todo: true } }, { experimental: { artifacts: true } }])).toEqual({ experimental: { artifacts: true } })
+    expect(unitOf(["experimental", "todo"]).path).toEqual(["experimental"])
+    const values: Json[] = [{ experimental: { todo: true } }, { experimental: { artifacts: true } }]
+    expect(provenance(values, 0, ["experimental", "todo"]).state).toBe("overridden")
+    expect(provenance(values, 1, ["experimental", "todo"]).state).toBe("default")
+  })
+  test("compaction combines field by field", () => {
+    const values: Json[] = [{ compaction: { auto: true, keep: { tokens: 10 } } }, { compaction: { background: true } }]
+    expect(combine(values)).toEqual({ compaction: { auto: true, keep: { tokens: 10 }, background: true } })
+    expect(provenance(values, 0, ["compaction", "auto"]).state).toBe("configured")
+    expect(provenance(values, 1, ["compaction", "auto"]).state).toBe("inherited")
+    expect(provenance(values, 0, ["compaction"]).state).toBe("configured")
+  })
+  test("permissions are joined in document order and each document adds", () => {
+    const a = { action: "shell", resource: "*", effect: "ask" }
+    const b = { action: "shell", resource: "git *", effect: "allow" }
+    expect(combine([{ permissions: [a] }, { permissions: [b] }])).toEqual({ permissions: [a, b] })
+    expect(provenance([{ permissions: [a] }, {}], 1, ["permissions"]).state).toBe("adds")
+  })
+  test("agents merge per field; MCP servers replace per name", () => {
+    const merged = combine([{ agents: { build: { model: "a/b", steps: 3 } } }, { agents: { build: { steps: 5 } } }])
+    expect(merged).toEqual({ agents: { build: { model: "a/b", steps: 5 } } })
+    expect(combine([{ mcp: { servers: { x: { type: "local", command: ["a"], cwd: "c" } } } }, { mcp: { servers: { x: { type: "local", command: ["b"] } } } }])).toEqual({ mcp: { servers: { x: { type: "local", command: ["b"] } } } })
+  })
+  test("settings without a verified rule say so", () => {
+    expect(ruleAt(["share"]).verified).toBe(false)
+    expect(ruleAt(["permissions"]).verified).toBe(true)
+  })
+  test("default and elsewhere states", () => {
+    expect(provenance([{}, {}], 0, ["model"]).state).toBe("default")
+    expect(provenance([{}, { model: "a/b" }], 0, ["model"]).state).toBe("elsewhere")
+  })
+})
+
+describe("permissions", () => {
+  test("matches as the server does", () => {
+    expect(matches("git status", "git *")).toBe(true)
+    expect(matches("git", "git *")).toBe(true)
+    expect(matches("rm -rf x", "git *")).toBe(false)
+    expect(matches("C:\\a\\b.env", "*.env")).toBe(true)
+    expect(matches("SHELL", "shell")).toBe(true)
+  })
+  test("the last matching rule decides; no match asks", () => {
+    const rules = [
+      { action: "shell", resource: "*", effect: "ask" as const },
+      { action: "shell", resource: "git *", effect: "allow" as const },
+      { action: "shell", resource: "rm *", effect: "deny" as const },
+    ]
+    expect(evaluate(rules, "shell", "git log")).toEqual({ effect: "allow", index: 1 })
+    expect(evaluate(rules, "shell", "rm x")).toEqual({ effect: "deny", index: 2 })
+    expect(evaluate(rules, "shell", "ls")).toEqual({ effect: "ask", index: 0 })
+    expect(evaluate(rules, "read", "x")).toEqual({ effect: "ask", index: -1 })
+  })
+  test("finds rules a later rule always beats", () => {
+    expect(covers("*", "git *")).toBe(true)
+    expect(covers("git *", "git status")).toBe(true)
+    expect(covers("git status", "git *")).toBe(false)
+    const findings = shadowed([
+      { action: "shell", resource: "git *", effect: "allow" },
+      { action: "shell", resource: "*", effect: "deny" },
+      { action: "read", resource: "*", effect: "allow" },
+      { action: "*", resource: "*", effect: "allow" },
+    ])
+    expect(findings).toEqual([
+      { index: 0, by: 3, kind: "redundant" },
+      { index: 1, by: 3, kind: "overridden" },
+      { index: 2, by: 3, kind: "redundant" },
+    ])
+  })
+})
+
+describe("models", () => {
+  test("keeps the spelling a file uses", () => {
+    expect(parseModel("openai/gpt-5#high")).toEqual({ providerID: "openai", model: "gpt-5", variant: "high", form: "string" })
+    expect(formatModel({ providerID: "a", model: "b/c", form: "string" })).toBe("a/b/c")
+    expect(formatModel({ providerID: "a", model: "b", variant: "v", form: "object" })).toEqual({ providerID: "a", model: "b", variant: "v" })
+    expect(parseModel("nonsense")).toBeUndefined()
+  })
+  test("availability", () => {
+    const models = [{ providerID: "opencode", modelID: "big-pickle", name: "Big Pickle", variants: ["fast"] }]
+    expect(availability(parseModel("opencode/big-pickle")!, models)).toBe("available")
+    expect(availability(parseModel("opencode/nope")!, models)).toBe("unknown-model")
+    expect(availability(parseModel("x/y")!, models)).toBe("unknown-provider")
+    expect(availability(parseModel("opencode/big-pickle#slow")!, models)).toBe("unknown-variant")
+  })
+})
+
+describe("secrets, history and diff", () => {
+  test("service env values are all masked", () => {
+    const { masked, secrets } = maskDocument({ port: 1, password: "pw", env: { FOO: "bar", OPENAI_API_KEY: "k" } }, SERVICE_SCHEMA)
+    expect(masked).toEqual({ port: 1, password: "«hidden»", env: { FOO: "«hidden»", OPENAI_API_KEY: "«hidden»" } })
+    expect([...secrets.values()].sort()).toEqual(["bar", "k", "pw"])
+  })
+  test("history keeps no credentials and rolls back only unchanged settings", () => {
+    const changes = record({ share: "manual", providers: { a: { settings: { apiKey: "«hidden»" } } } }, { share: "auto", providers: { a: { settings: { apiKey: "new" } } } })
+    expect(changes).toEqual([
+      { path: ["share"], before: "manual", after: "auto" },
+      { path: ["providers", "a", "settings", "apiKey"], secret: true },
+    ])
+    expect(sensitive(["mcp", "servers", "x", "environment", "FOO"])).toBe(true)
+    const entry = { id: "1", at: 1, file: "f", kind: "save" as const, changes }
+    expect(rollbackPlan(entry, { share: "auto" })).toEqual({ changes: [{ path: ["share"], value: "manual" }], conflicts: [], skipped: ["providers.a.settings.apiKey"] })
+    expect(rollbackPlan(entry, { share: "disabled" }).conflicts).toEqual(["share"])
+  })
+  test("diff redacts credentials and shows context", () => {
+    const before = '{\n  "a": 1,\n  "key": "sekrit-value",\n  "b": 2\n}\n'
+    const after = '{\n  "a": 1,\n  "key": "sekrit-value",\n  "b": 3\n}\n'
+    const lines = diffLines(redact(before, ["sekrit-value"]), redact(after, ["sekrit-value"]), 1)
+    expect(lines.map((line) => line.text).join("\n")).not.toContain("sekrit")
+    expect(lines.filter((line) => line.kind === "remove").map((line) => line.text)).toEqual(['  "b": 2'])
+    expect(lines.filter((line) => line.kind === "add").map((line) => line.text)).toEqual(['  "b": 3'])
+    expect(lines[0]?.kind).toBe("gap")
+  })
+  test("restart needs", () => {
+    expect(appliesFor(["share", "plugins"], false)).toEqual([{ applies: "live", keys: ["share"] }, { applies: "desktop-relaunch", keys: ["plugins"] }])
+    expect(appliesFor(["port"], true)).toEqual([{ applies: "service-restart", keys: ["port"] }])
+  })
+})
+
+describe("list edits", () => {
+  const one = '{\n  // c\n  "permissions": [ { "action": "shell", "resource": "git *", "effect": "allow" } ],\n}\n'
+  const many = '{\n  "permissions": [\n    // first\n    { "action": "a", "resource": "*", "effect": "ask" },\n    { "action": "b", "resource": "*", "effect": "deny" },\n    {\n      "action": "c",\n      "resource": "*",\n      "effect": "allow"\n    }\n  ]\n}\n'
+  const a = { action: "a", resource: "*", effect: "ask" }
+  const b = { action: "b", resource: "*", effect: "deny" }
+  const c = { action: "c", resource: "*", effect: "allow" }
+  test("appending keeps the items already written, in the list's style", () => {
+    const out = applyMinimal(one, [{ path: ["permissions"], value: [{ action: "shell", resource: "git *", effect: "allow" }, { action: "shell", resource: "rm *", effect: "deny" }] }])
+    expect(out).toBe('{\n  // c\n  "permissions": [ { "action": "shell", "resource": "git *", "effect": "allow" }, { "action": "shell", "resource": "rm *", "effect": "deny" } ],\n}\n')
+    const spread = applyMinimal(many, [{ path: ["permissions"], value: [a, b, c, a] }])
+    expect(spread).toContain('    },\n    {\n      "action": "a",')
+    expect(spread.startsWith(many.slice(0, many.lastIndexOf("    }")))).toBe(true)
+  })
+  test("removing and replacing touch one item; reordering replaces the list", () => {
+    expect(applyMinimal(many, [{ path: ["permissions"], value: [a, c] }])).toBe(many.replace('    { "action": "b", "resource": "*", "effect": "deny" },\n', ""))
+    expect(applyMinimal(many, [{ path: ["permissions"], value: [a, { ...b, resource: "x" }, c] }])).toBe(many.replace('"b", "resource": "*"', '"b", "resource": "x"'))
+    expect(listSteps([a, b], [b, a])).toEqual([{ kind: "replace", index: 0, value: b }, { kind: "replace", index: 1, value: a }])
+    expect(listSteps([a, b, c], [c, a])).toBeUndefined()
+    expect(parseJsonc(applyMinimal(many, [{ path: ["permissions"], value: [c, a] }])).value).toEqual({ permissions: [c, a] })
+  })
+})
