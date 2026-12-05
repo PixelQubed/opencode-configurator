@@ -10,6 +10,8 @@
 - Merge rules verified for the remaining settings the server combines.
 - Fixes: entries and rows stay open, and keep keyboard focus, while being edited; the variant select shows
   "Default variant" rather than a blank value.
+- The page follows the native settings look: eight tabs on one line, headed sections within each tab, native row
+  and list spacing, and nested rows no longer stretched to full width.
 
 ## Unreleased — M1
 

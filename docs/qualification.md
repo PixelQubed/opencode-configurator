@@ -140,3 +140,36 @@ The live global `opencode.jsonc` is unchanged (2026-12-04 08:57). The live globa
 2026-12-05 15:14:43 (now `E33561E8F675…`, 3547 lines), after M1's record of 06:20 (`74F6A5AFCC19…`). Nothing in it
 comes from this work (no configurator path, test MCP server or test rule), and nothing in the isolated profile was
 written at that time; the change was made outside this work and was left as it is.
+
+## UI pass (2026-12-05)
+
+Owner report: parts of the page looked squashed, and its categories did not follow OpenCode's look.
+
+**Reference.** The native Settings pages of the installed Desktop 2.4.5 (Preferences, Appearance, Providers, Models,
+Extensions, Server, Experimental), seen in the isolated Desktop, and their stylesheet's metrics read from the
+installed app: section headings 13px/530, lists with a 20px inset on `bg-layer-01` with a 0.5px muted edge, rows
+with 13px titles and 13px muted descriptions, pill sub-tabs 24px high on a 32px strip, sections 32px apart, inputs
+28px high and 280px wide.
+
+**Causes found.** Fourteen tabs wrapped onto two lines. The rows were tighter than the native ones, with the key and
+tags on the title line. The wide-row rules used descendant selectors, so every row inside a list or a collection
+entry was stretched to full width (switches as bars, fields under their labels). A section of one object setting
+(`mcp`) repeated its heading with an extra level of indentation. The narrow rule layout followed the window's width,
+not the page's.
+
+**Run.** The isolated Desktop could not be relaunched without taking keyboard focus, which the owner asked to avoid
+("continue in the background"). The page was therefore checked in a harness (`.qualification/ui/`, not tracked): the
+real page, styles and copy, a snapshot recorded from the isolated headless server on 28990 (12 models, 2 MCP
+servers, the 2.4.5 schema), the installed Desktop's own stylesheets, and simple stand-ins for the app's components
+(buttons, selects, switches), rendered in the built-in browser pane.
+
+| Check | Result |
+| --- | --- |
+| Typecheck, tests, build | Passed; 41 tests (new: labels keep acronyms such as MCP and URL in capitals); bundle 169 kB (49 kB gzip) |
+| Every tab at page widths 800, 560 and 440 px, every entry open | No horizontal overflow (apart from entry summaries, which end in an ellipsis by design) and no row whose text overlaps its control. Before the container-query fix, permission rules overflowed at 560 px |
+| Nested rows in an MCP entry | Switches at the row's end, fields beside their labels |
+| Contrast on a list, dark theme | Titles 14.9:1, descriptions and keys 7.0:1, idle tabs 8.2:1 |
+| Contrast on a list, light theme | Titles 17.3:1, keys and tags 6.4:1 |
+
+**Not yet checked.** The page in the real Desktop with its own components (select, switch and button sizes come from
+the app and may differ from the stand-ins), keyboard focus order on the new tab strip, and the sticky save bar.
