@@ -5,6 +5,7 @@
  */
 import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
+import { type PlacedRule, rulesOf, withDraft } from "../core/permissions"
 import { SERVICE_SCHEMA } from "../core/service"
 import { type Issue, type Json, type JsonObject, validate } from "../shared/core/options"
 import type { Diagnostic, HistoryEntry, Preview, Snapshot } from "../types"
@@ -12,6 +13,7 @@ import { Field, type FormEnv, JsonField, SectionFields } from "./form"
 import { layerName, layerValues, originOf, show } from "./format"
 import type { Model, Target } from "./model"
 import { EffectiveRules, RuleTester, ruleSources } from "./rules"
+import { ModelCatalogue } from "./catalogue"
 
 type T = (key: string, params?: Record<string, unknown>) => string
 
@@ -59,6 +61,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
     issues,
     saved: () => target()?.saved,
     service: false,
+    mcpAction: (name, action) => model.mcpAction(name, action),
     origin: (path) => {
       const found = values()
       return found && snapshot() ? originOf(t, snapshot()!, found.values, found.at, path) : undefined
@@ -146,7 +149,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
                     case "context":
                       return settings(SECTIONS[section() as "general"])
                     case "models":
-                      return settings(SECTIONS.models, undefined, <p class="cfg-muted">{ctx.plural("model.count", current().models.length)}</p>)
+                      return settings(SECTIONS.models, <ModelCatalogue ctx={ctx} models={current().models} />, <p class="cfg-muted">{ctx.plural("model.count", current().models.length)}</p>)
                     case "agents":
                       return settings(SECTIONS.agents)
                     case "permissions":
@@ -296,6 +299,32 @@ function Unknown(props: { ctx: Context; env: FormEnv; keys: readonly string[]; v
 function PermissionsExtra(props: { ctx: Context; env: FormEnv; model: Model; snapshot: Snapshot; draft: JsonObject }) {
   const t = props.ctx.t as T
   const sources = () => (props.model.target() ? ruleSources(props.env, props.model.target()!.file, props.draft, ["permissions"]) ?? [] : [])
+  /** Each agent's whole list as the server evaluates it, with the edited file's unsaved rules in place of its saved ones. */
+  const agents = createMemo(() => {
+    const target = props.model.target()
+    const at = target ? props.snapshot.layers.findIndex((layer) => layer.editable && layer.path === target.file) : -1
+    const saved = props.snapshot.layers.map((layer) => (layer.read ? layer.server ?? {} : {}) as JsonObject)
+    const agentRules = (document: JsonObject | undefined, id: string) => {
+      const agents = document?.agents
+      const entry = agents && typeof agents === "object" && !Array.isArray(agents) ? (agents as JsonObject)[id] : undefined
+      return rulesOf(entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as JsonObject).permissions : undefined)
+    }
+    return props.snapshot.agents.map((agent) => {
+      const placed =
+        at >= 0
+          ? withDraft({
+              list: agent.permissions,
+              top: saved.map((document) => rulesOf(document.permissions)),
+              own: saved.map((document) => agentRules(document, agent.id)),
+              at,
+              draftTop: rulesOf(props.draft.permissions),
+              draftOwn: agentRules(props.draft, agent.id),
+            })
+          : undefined
+      const rules: PlacedRule[] = placed ?? agent.permissions.map((rule) => ({ rule, origin: "server" as const }))
+      return { id: agent.id, name: agent.name, rules, placed: Boolean(placed) || at < 0, draft: rules.some((item) => item.origin === "draft") }
+    })
+  })
   return (
     <>
       <div class="cfg-card cfg-pad">
@@ -306,18 +335,31 @@ function PermissionsExtra(props: { ctx: Context; env: FormEnv; model: Model; sna
       <Show when={props.snapshot.agents.length > 0}>
         <div class="cfg-card cfg-pad">
           <h4 class="cfg-heading">{t("rules.tester")}</h4>
-          <RuleTester ctx={props.ctx} agents={props.snapshot.agents} />
-          <For each={props.snapshot.agents}>
-            {(agent) => (
-              <details class="cfg-entry">
-                <summary>
-                  <span class="cfg-entry-name">{t("rules.agent.title", { name: agent.name, count: agent.permissions.length })}</span>
-                </summary>
-                <div class="cfg-entry-body">
-                  <EffectiveRules ctx={props.ctx} sources={agent.permissions.map((rule, index) => ({ rule, index, where: agent.name, mine: false }))} />
-                </div>
-              </details>
-            )}
+          <RuleTester ctx={props.ctx} agents={agents().map((agent) => ({ id: agent.id, name: agent.name, permissions: agent.rules.map((item) => item.rule) }))} />
+          {/* Keyed by id, so an open list stays open while rules are edited. */}
+          <For each={agents().map((agent) => agent.id)}>
+            {(id) => {
+              const agent = () => agents().find((item) => item.id === id)!
+              return (
+                <details class="cfg-entry">
+                  <summary>
+                    <span class="cfg-entry-name">{t("rules.agent.title", { name: agent().name, count: agent().rules.length })}</span>
+                    <Show when={agent().draft}>
+                      <span class="cfg-tag" data-tone="info">{t("rules.agent.unsaved")}</span>
+                    </Show>
+                    <Show when={!agent().placed}>
+                      <span class="cfg-muted cfg-entry-summary">{t("rules.agent.unplaced")}</span>
+                    </Show>
+                  </summary>
+                  <div class="cfg-entry-body">
+                    <EffectiveRules
+                      ctx={props.ctx}
+                      sources={agent().rules.map((item, index) => ({ rule: item.rule, index, where: item.origin === "server" ? agent().name : item.origin === "draft" ? t("rules.agent.draft") : t("rules.agent.saved"), mine: item.origin !== "server" }))}
+                    />
+                  </div>
+                </details>
+              )
+            }}
           </For>
         </div>
       </Show>

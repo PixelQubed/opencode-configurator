@@ -137,6 +137,12 @@ ${tone(".cfg-tag", "accent", accent)}
 .cfg-prose { margin: 0; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .cfg-grow { flex: 1 1 220px; min-width: 0; }
 .cfg-spacer { flex: 1; }
+.cfg-facts { display: block; margin-top: 2px; }
+.cfg-catalogue { margin-top: 10px; }
+.cfg-catalogue ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.cfg-catalogue li { padding: 6px 8px; border-radius: 6px; border: 1px solid ${border}; }
+.cfg-mcp { display: grid; gap: 4px; margin-bottom: 8px; }
+.cfg-mcp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cfg-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 22px 12px; color: ${muted}; font-size: 12.5px; text-align: center; margin: 0; }
 .cfg-banner { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; border: 0.5px solid ${border}; background: ${layer1}; }
 .cfg-banner[data-tone="warn"] { color: ${warn}; border-color: color-mix(in srgb, var(--v2-state-fg-warning) 35%, transparent); }

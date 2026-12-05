@@ -8,9 +8,14 @@
  * - `GET /api/agent`            the agents at a location, each with its whole permission list
  * - `GET /api/config/shell`     the shells it can run
  * - `GET /api/project`          the projects it knows
+ * - `GET /api/mcp`              MCP servers at a location and their connection status
+ * - `POST /api/experimental/mcp/{name}/connect` and `/disconnect`
+ *                                connect or disconnect a configured MCP server (the server's runtime only; nothing
+ *                                is written to configuration)
  * - `GET /api/event`            its event stream, followed for event types only
  *
- * Adapted from OpenCode Extension Manager (src/main/runtime.ts, MIT). Nothing here writes to the server.
+ * Adapted from OpenCode Extension Manager (src/main/runtime.ts, MIT). Apart from the MCP actions, nothing here
+ * changes the server's state.
  */
 export interface Endpoint {
   readonly url: string
@@ -24,17 +29,28 @@ export const locationQuery = (directory?: string) => (directory ? `?location[dir
 export class Sidecar {
   constructor(private readonly endpoint: () => Endpoint | undefined) {}
 
-  private async call(path: string, timeoutMs = 15_000): Promise<unknown> {
+  private async call(path: string, timeoutMs = 15_000, method: "GET" | "POST" = "GET"): Promise<unknown> {
     const endpoint = this.endpoint()
     if (!endpoint) throw new ServerError("The Desktop app's server is not running yet.")
     let response: Response
     try {
-      response = await fetch(`${endpoint.url.replace(/\/+$/, "")}${path}`, { headers: { ...endpoint.headers, accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) })
+      response = await fetch(`${endpoint.url.replace(/\/+$/, "")}${path}`, { method, headers: { ...endpoint.headers, accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) })
     } catch (error) {
       throw new ServerError(`The OpenCode server did not answer (${error instanceof Error ? error.message : String(error)}).`)
     }
     const text = await response.text()
-    if (!response.ok) throw new ServerError(`The OpenCode server answered HTTP ${response.status} for ${path.split("?")[0]}.`)
+    if (!response.ok) {
+      // Say what the server said when it says it plainly (`{ "message": … }` or `{ "data": { "message": … } }`).
+      let said = ""
+      try {
+        const body = JSON.parse(text) as { message?: unknown; data?: { message?: unknown } }
+        const found = body.message ?? body.data?.message
+        if (typeof found === "string") said = `: ${found.slice(0, 300)}`
+      } catch {
+        // Not JSON.
+      }
+      throw new ServerError(`The OpenCode server answered HTTP ${response.status} for ${path.split("?")[0]}${said}.`)
+    }
     return text ? (JSON.parse(text) as unknown) : undefined
   }
 
@@ -50,6 +66,11 @@ export class Sidecar {
   models = (directory?: string) => this.data(`/api/model${locationQuery(directory)}`)
   agents = (directory?: string) => this.data(`/api/agent${locationQuery(directory)}`)
   shells = () => this.data("/api/config/shell")
+  mcp = (directory?: string) => this.data(`/api/mcp${locationQuery(directory)}`)
+  /** Connects (or disconnects) a configured MCP server; resolves when the server has finished trying. */
+  mcpAction = async (name: string, action: "connect" | "disconnect", directory?: string) => {
+    await this.call(`/api/experimental/mcp/${encodeURIComponent(name)}/${action}${locationQuery(directory)}`, 60_000, "POST")
+  }
 
   async projects(): Promise<{ id: string; directory: string }[]> {
     const data = await this.data("/api/project")

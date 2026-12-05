@@ -36,7 +36,14 @@ async function entries(location?: string) {
   return out
 }
 
+let mcpServers: string[] = []
+let mcpState = new Map<string, { status: string; error?: string }>()
+let mcpCalls: string[] = []
+
 beforeEach(async () => {
+  mcpServers = ["docs", "broken"]
+  mcpState = new Map()
+  mcpCalls = []
   root = await mkdtemp(join(tmpdir(), "configurator-"))
   globalDir = join(root, "config")
   project = join(root, "project")
@@ -48,10 +55,26 @@ beforeEach(async () => {
       openapi: async () => openapi,
       version: async () => "2.4.5",
       config: async (location?: string) => entries(location),
-      models: async () => [{ providerID: "opencode", modelID: "big-pickle", name: "Big Pickle", variants: [] }],
+      models: async () => [
+        {
+          providerID: "opencode", modelID: "big-pickle", name: "Big Pickle", variants: [{ id: "high" }], status: "active", enabled: true,
+          settings: { apiKey: "sk-should-never-leave" }, headers: { authorization: "Bearer x" },
+          capabilities: { tools: true, temperature: false, input: ["text"], output: ["text"] },
+          cost: [{ input: 1, output: 2, cache: { read: 0.5 } }], limit: { context: 200000, output: 32000 }, time: { released: 1760659200000 },
+        },
+      ],
       agents: async () => [{ id: "build", name: "build", mode: "primary", hidden: false, permissions: [] }],
       shells: async () => [{ name: "pwsh", path: "C:\\pwsh.exe", acceptable: true }],
       projects: async () => [{ id: "p", directory: project }],
+      mcp: async () => mcpServers.map((name) => ({ name, status: mcpState.get(name) ?? { status: "disabled" } })),
+      mcpAction: async (name: string, action: "connect" | "disconnect") => {
+        mcpCalls.push(`${action} ${name}`)
+        if (name === "broken") {
+          mcpState.set(name, { status: "failed", error: "spawn ENOENT" })
+          throw new Error("The OpenCode server answered HTTP 500 for /api/experimental/mcp/broken/connect.")
+        }
+        mcpState.set(name, { status: action === "connect" ? "connected" : "disabled" })
+      },
     },
     globalDir: join(root, "unused"),
     managedDir: join(root, "managed"),
@@ -204,5 +227,32 @@ describe("placement", () => {
       ["managed", true],
     ])
     expect(new Set(placed.map((item) => item.id)).size).toBe(placed.length)
+  })
+})
+
+describe("server details", () => {
+  test("the model catalogue carries descriptive metadata and never the server's settings or headers", async () => {
+    const snapshot = await configurator.snapshot("")
+    const model = snapshot.models[0]!
+    expect(model.variants).toEqual(["high"])
+    expect(model.info).toEqual({
+      status: "active", enabled: true, released: 1760659200000,
+      limit: { context: 200000, input: undefined, output: 32000 },
+      cost: { input: 1, output: 2, cacheRead: 0.5, cacheWrite: undefined },
+      capabilities: ["tools"], input: ["text"], output: ["text"],
+    })
+    expect(JSON.stringify(snapshot)).not.toContain("sk-should-never-leave")
+    expect(JSON.stringify(snapshot)).not.toContain("Bearer")
+  })
+  test("MCP servers are listed with their status, and connected or disconnected on request", async () => {
+    expect((await configurator.snapshot("")).mcp).toEqual([{ name: "docs", status: "disabled" }, { name: "broken", status: "disabled" }])
+    expect(await configurator.mcpAction({ location: "", name: "docs", action: "connect" })).toEqual({ ok: true, error: "", server: { name: "docs", status: "connected" } })
+    const failed = await configurator.mcpAction({ location: "", name: "broken", action: "connect" })
+    expect(failed.ok).toBe(false)
+    expect(failed.server).toEqual({ name: "broken", status: "failed", error: "spawn ENOENT" })
+    // A server the server does not list (not saved yet) is refused without calling it.
+    expect((await configurator.mcpAction({ location: "", name: "draft", action: "connect" })).ok).toBe(false)
+    expect((await configurator.mcpAction({ location: join(root, "elsewhere"), name: "docs", action: "connect" })).ok).toBe(false)
+    expect(mcpCalls).toEqual(["connect docs", "connect broken"])
   })
 })

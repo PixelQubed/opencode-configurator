@@ -48,7 +48,7 @@ export function main(ctx: MainContext): void {
   void sidecar.follow((type) => {
     // A reconnect may be a restarted (or upgraded) server, whose schema may differ.
     if (type === "stream.connected") configurator.forgetSchema()
-    if (type === "stream.connected" || type.startsWith("config.") || type.startsWith("agent.") || type.startsWith("model.") || type.startsWith("provider.") || type.startsWith("command.")) changed()
+    if (type === "stream.connected" || type.startsWith("config.") || type.startsWith("agent.") || type.startsWith("model.") || type.startsWith("provider.") || type.startsWith("command.") || type.startsWith("mcp.")) changed()
   }, stop.signal)
   let watcher: FSWatcher | undefined
   try {
@@ -88,6 +88,13 @@ export function main(ctx: MainContext): void {
         const result = await configurator.rollback(input)
         ctx.log.write(result.ok ? "info" : "warn", "configurator rollback", { file: input.file, ok: result.ok, error: result.error })
         if (result.ok) changed()
+        return json(result)
+      }),
+    mcpAction: (input) =>
+      logged("mcpAction", async () => {
+        const result = await configurator.mcpAction(input)
+        ctx.log.write(result.ok ? "info" : "warn", "configurator MCP action", { name: input.name, action: input.action, ok: result.ok, status: result.server?.status ?? "", error: result.error })
+        changed()
         return json(result)
       }),
   })

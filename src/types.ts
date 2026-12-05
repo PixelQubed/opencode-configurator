@@ -45,6 +45,21 @@ export interface AgentView {
   readonly permissions: readonly PermissionRule[]
 }
 
+/** An MCP server as the server reports it for a location (`GET /api/mcp`). */
+export interface McpView {
+  readonly name: string
+  readonly status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "unknown"
+  /** Why it failed or needs authorisation. */
+  readonly error?: string
+}
+
+export interface McpActionResult {
+  readonly ok: boolean
+  readonly error: string
+  /** The server's status for it after the action, when it lists it. */
+  readonly server?: McpView
+}
+
 export interface ShellView {
   readonly name: string
   readonly path: string
@@ -84,6 +99,8 @@ export interface Snapshot {
   readonly models: readonly AvailableModel[]
   readonly agents: readonly AgentView[]
   readonly shells: readonly ShellView[]
+  /** MCP servers and their connection status; empty when the server could not say. */
+  readonly mcp: readonly McpView[]
   readonly projects: readonly { readonly id: string; readonly directory: string }[]
   readonly service: ServiceView
   readonly diagnostics: readonly Diagnostic[]

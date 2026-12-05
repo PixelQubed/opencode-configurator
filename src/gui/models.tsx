@@ -7,6 +7,7 @@ import { Show, createMemo, createSignal } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
 import { type AvailableModel, availability, formatModel, parseModel } from "../core/models"
 import { alternatives } from "../core/schema"
+import { ModelFacts } from "./catalogue"
 import type { Json, JsonSchema } from "../shared/core/options"
 
 type T = (key: string, params?: Record<string, unknown>) => string
@@ -80,6 +81,7 @@ export function ModelPicker(props: { ctx: Context; label: string; value: Json | 
       <Show when={props.models.length === 0}>
         <span class="cfg-help">{t("model.none")}</span>
       </Show>
+      <ModelFacts ctx={props.ctx} model={chosen()} />
     </div>
   )
 }

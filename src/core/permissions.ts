@@ -91,3 +91,64 @@ export function isRule(value: unknown): value is PermissionRule {
 
 /** The rules of a `permissions` value; anything that is not a well-formed rule is left out. */
 export const rulesOf = (value: unknown): PermissionRule[] => (Array.isArray(value) ? value.filter(isRule) : [])
+
+/** One rule of an agent's list, with where it comes from. */
+export interface PlacedRule {
+  readonly rule: PermissionRule
+  /** `server`: built in or from a file not being edited; `saved` / `draft`: the edited file's rule as saved or as edited. */
+  readonly origin: "server" | "saved" | "draft"
+}
+
+const sameRule = (a: PermissionRule, b: PermissionRule) => a.action === b.action && a.resource === b.resource && a.effect === b.effect
+
+function find(list: readonly PermissionRule[], block: readonly PermissionRule[], from: number): number {
+  if (block.length === 0) return -1
+  for (let start = from; start + block.length <= list.length; start++) if (block.every((rule, offset) => sameRule(rule, list[start + offset]!))) return start
+  return -1
+}
+
+/**
+ * An agent's whole rule list as the server reports it, with one file's saved rules replaced by its draft: the
+ * file's top-level `permissions` and its `agents.<agent>.permissions`. The server's list is built-in rules, then
+ * every document's top-level rules in reading order (`top`), then every document's rules for this agent (`own`),
+ * then built-in restrictions; the edited file's rules are found at their place inside those blocks. Returns
+ * undefined when that place cannot be found (no saved rules to anchor on, or a list that does not match).
+ */
+export function withDraft(input: {
+  readonly list: readonly PermissionRule[]
+  /** Per document the server read, in reading order: its top-level and its agent rules as saved. */
+  readonly top: readonly (readonly PermissionRule[])[]
+  readonly own: readonly (readonly PermissionRule[])[]
+  /** The edited document's index in `top` and `own`. */
+  readonly at: number
+  readonly draftTop: readonly PermissionRule[]
+  readonly draftOwn: readonly PermissionRule[]
+}): PlacedRule[] | undefined {
+  const { list, top, own, at } = input
+  const allTop = top.flat()
+  const allOwn = own.flat()
+  const topStart = find(list, allTop, 0)
+  const ownStart = find(list, allOwn, topStart < 0 ? 0 : topStart + allTop.length)
+  if (allTop.length > 0 && topStart < 0) return undefined
+  if (allOwn.length > 0 && ownStart < 0) return undefined
+  // Anchor each block on itself, or on the other block it sits next to.
+  const topAt = topStart >= 0 ? topStart : ownStart >= 0 ? ownStart : -1
+  const ownAt = ownStart >= 0 ? ownStart : topStart >= 0 ? topStart + allTop.length : -1
+  if (topAt < 0 || ownAt < 0) return undefined
+  const before = (blocks: readonly (readonly PermissionRule[])[]) => blocks.slice(0, at).reduce((sum, block) => sum + block.length, 0)
+  const placed = (rules: readonly PermissionRule[], origin: PlacedRule["origin"]) => rules.map((rule) => ({ rule, origin }))
+  const server = (from: number, to: number) => placed(list.slice(from, to), "server")
+  const topMine = topAt + before(top)
+  const ownMine = ownAt + before(own)
+  const savedTop = top[at] ?? []
+  const savedOwn = own[at] ?? []
+  const changedTop = !(savedTop.length === input.draftTop.length && savedTop.every((rule, index) => sameRule(rule, input.draftTop[index]!)))
+  const changedOwn = !(savedOwn.length === input.draftOwn.length && savedOwn.every((rule, index) => sameRule(rule, input.draftOwn[index]!)))
+  return [
+    ...server(0, topMine),
+    ...placed(changedTop ? input.draftTop : savedTop, changedTop ? "draft" : "saved"),
+    ...server(topMine + savedTop.length, ownMine),
+    ...placed(changedOwn ? input.draftOwn : savedOwn, changedOwn ? "draft" : "saved"),
+    ...server(ownMine + savedOwn.length, list.length),
+  ]
+}

@@ -10,7 +10,7 @@ import type { Context } from "@opencode/plugin/gui"
 import { Configurator } from "../contract"
 import type { Json, JsonObject } from "../shared/core/options"
 import { same, withValue } from "../shared/gui/option-fields"
-import type { HistoryEntry, LayerView, Preview, SaveResult, Snapshot } from "../types"
+import type { HistoryEntry, LayerView, Preview, SaveResult, Snapshot, McpActionResult } from "../types"
 
 const bridgeOf = (ctx: Context) => ctx.main(Configurator)
 
@@ -155,6 +155,18 @@ export function createModel(ctx: Context) {
     return result
   }
 
+  /** Connects or disconnects a saved MCP server, then reads the server again. */
+  async function mcpAction(name: string, action: "connect" | "disconnect"): Promise<McpActionResult> {
+    let result: McpActionResult
+    try {
+      result = (await bridge.mcpAction({ location: location(), name, action })) as unknown as McpActionResult
+    } catch (cause) {
+      result = { ok: false, error: message(cause) }
+    }
+    await refresh()
+    return result
+  }
+
   async function history(file: string): Promise<HistoryEntry[]> {
     return (await bridge.history({ file })) as unknown as HistoryEntry[]
   }
@@ -192,6 +204,7 @@ export function createModel(ctx: Context) {
     save,
     history,
     rollback,
+    mcpAction,
     refresh,
     follow,
   }

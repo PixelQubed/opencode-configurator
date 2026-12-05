@@ -15,9 +15,10 @@ import type { Context } from "@opencode/plugin/gui"
 import { alternatives, discriminator } from "../core/schema"
 import { type Issue, type Json, type JsonObject, type JsonSchema, MASK, isSecret, validate } from "../shared/core/options"
 import { fieldKind, hiddenProperty, parseMixed, pointer, same } from "../shared/gui/option-fields"
-import type { Snapshot } from "../types"
+import type { Snapshot, McpActionResult } from "../types"
 import { type Origin, humanise, show } from "./format"
 import { ModelPicker, isModelSchema } from "./models"
+import { McpControls, McpStatusTag, ModelFacts } from "./catalogue"
 import { type RuleSource, RulesEditor, isRulesSchema } from "./rules"
 
 type T = (key: string, params?: Record<string, unknown>) => string
@@ -35,6 +36,8 @@ export interface FormEnv {
   readonly service: boolean
   /** Every file's rules at a path in reading order, with `list` as this file's; for marking rules that never apply. */
   readonly rulesContext?: (path: readonly string[], list: readonly Json[]) => { readonly list: readonly RuleSource[] } | undefined
+  /** Connects or disconnects a saved MCP server (configuration pages only). */
+  readonly mcpAction?: (name: string, action: "connect" | "disconnect") => Promise<McpActionResult>
 }
 
 export interface FieldProps {
@@ -439,8 +442,21 @@ function Collection(props: FieldProps) {
     const at = props.path.join(".")
     if (at === "agents") return snapshot.agents.map((agent) => agent.id)
     if (at === "providers") return [...new Set(snapshot.models.map((model) => model.providerID))]
+    const provider = providerOf()
+    if (provider) return snapshot.models.filter((model) => model.providerID === provider).map((model) => model.modelID)
     return []
   }
+  /** For `providers.<id>.models`, the provider; the server's facts are shown beside each of its models. */
+  const providerOf = () => (props.path.length === 3 && props.path[0] === "providers" && props.path[2] === "models" ? props.path[1] : undefined)
+  const serverModel = (key: string) => {
+    const provider = providerOf()
+    if (!provider) return undefined
+    const entry = isObject(props.value) ? props.value[key] : undefined
+    const id = isObject(entry) && typeof entry.modelID === "string" ? entry.modelID : key
+    return props.env.snapshot()?.models.find((model) => model.providerID === provider && model.modelID === id)
+  }
+  const isMcp = () => !props.inList && !props.env.service && props.path.join(".") === "mcp.servers"
+  const mcpServer = (key: string) => props.env.snapshot()?.mcp.find((server) => server.name === key)
   const missing = () => known().filter((key) => !entries().some(([existing]) => existing === key))
   const update = (key: string, next: Json | undefined) => props.onChange(withKey(props.value, key, next))
   const add = (key = name().trim()) => {
@@ -476,9 +492,23 @@ function Collection(props: FieldProps) {
             <summary>
               <span class="cfg-entry-name">{key}</span>
               <span class="cfg-muted cfg-entry-summary">{summary(value())}</span>
+              <Show when={isMcp()}>
+                <McpStatusTag ctx={props.env.ctx} server={mcpServer(key)} />
+              </Show>
               <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeEntry", { key })} onClick={(event) => (event.preventDefault(), remove(key))} />
             </summary>
             <div class="cfg-entry-body">
+              <Show when={isMcp() && props.env.mcpAction}>
+                <McpControls
+                  ctx={props.env.ctx}
+                  server={mcpServer(key)}
+                  dirty={!same(value(), valueIn(props.env.saved(), [...props.path, key]))}
+                  act={(action) => props.env.mcpAction!(key, action)}
+                />
+              </Show>
+              <Show when={providerOf()}>
+                <ModelFacts ctx={props.env.ctx} model={serverModel(key)} />
+              </Show>
               <div class="cfg-row">
                 <div class="cfg-row-text">
                   <span class="cfg-label">{t("field.entryName")}</span>

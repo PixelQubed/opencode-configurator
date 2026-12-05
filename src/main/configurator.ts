@@ -21,12 +21,12 @@ import { rulesOf } from "../core/permissions"
 import { type ConfigSchema, configSchema } from "../core/schema"
 import { maskDocument } from "../core/secrets"
 import { SERVICE_FILE, SERVICE_SCHEMA } from "../core/service"
-import type { AgentView, HistoryEntry, LayerView, Preview, SaveResult, ServiceView, ShellView, Snapshot } from "../types"
+import type { AgentView, HistoryEntry, LayerView, McpActionResult, McpView, Preview, SaveResult, ServiceView, ShellView, Snapshot } from "../types"
 import { ConcurrentEditError, type FileState, atomicWrite, readState, serialise } from "./files"
 import type { Sidecar } from "./sidecar"
 
 export interface ConfiguratorOptions {
-  readonly sidecar: Pick<Sidecar, "openapi" | "version" | "config" | "models" | "agents" | "shells" | "projects">
+  readonly sidecar: Pick<Sidecar, "openapi" | "version" | "config" | "models" | "agents" | "shells" | "projects" | "mcp" | "mcpAction">
   /** The global folder Desktop's environment points at; the server's own answer is preferred when it gives one. */
   readonly globalDir: string
   readonly managedDir: string
@@ -92,13 +92,14 @@ export class Configurator {
         return { value: fallback, error: message(error) }
       }
     }
-    const [config, schema, models, agents, shells, projects] = await Promise.all([
+    const [config, schema, models, agents, shells, projects, mcp] = await Promise.all([
       settle(() => sidecar.config(location || undefined), [] as unknown),
       this.loadSchema(),
       settle(() => sidecar.models(location || undefined), [] as unknown),
       settle(() => sidecar.agents(location || undefined), [] as unknown),
       settle(() => sidecar.shells(), [] as unknown),
       settle(() => sidecar.projects(), [] as { id: string; directory: string }[]),
+      settle(() => sidecar.mcp(location || undefined), [] as unknown),
     ])
     const entries = Array.isArray(config.value) ? (config.value as ServerEntry[]) : []
     const globalDir = await this.globalDir(entries)
@@ -150,6 +151,7 @@ export class Configurator {
       models: modelList,
       agents: agentList,
       shells: shellList,
+      mcp: mcpViews(mcp.value),
       projects: projects.value,
       service: await this.service(globalDir),
       diagnostics,
@@ -177,6 +179,27 @@ export class Configurator {
     for (const item of placed) if (item.path && ["global", "explicit", "project", "project-dir"].includes(item.kind)) out.set(key(item.path), { schema, service: false })
     out.set(key(join(globalDir, SERVICE_FILE)), { schema: SERVICE_SCHEMA, service: true })
     return out
+  }
+
+  /**
+   * Connects or disconnects one MCP server the server lists for the location, and reports its status afterwards.
+   * Only the server's running state changes; configuration files are not touched.
+   */
+  async mcpAction(input: { location: string; name: string; action: "connect" | "disconnect" }): Promise<McpActionResult> {
+    const sidecar = this.options.sidecar
+    const status = async () => mcpViews(await sidecar.mcp(input.location || undefined)).find((server) => server.name === input.name)
+    try {
+      if (input.location && !(await sidecar.projects()).some((project) => key(project.directory) === key(input.location))) {
+        return { ok: false, error: "That project is not one the OpenCode server knows." }
+      }
+      if (!(await status())) return { ok: false, error: "The server does not list that MCP server here. Save it first." }
+      await sidecar.mcpAction(input.name, input.action, input.location || undefined)
+      const server = await status()
+      return { ok: true, error: "", ...(server ? { server } : {}) }
+    } catch (error) {
+      const server = await status().catch(() => undefined)
+      return { ok: false, error: message(error), ...(server ? { server } : {}) }
+    }
   }
 
   /** Plans a save without writing: the new text, its redacted diff and when it applies, or why it is refused. */
@@ -305,4 +328,17 @@ function agentViews(data: unknown): AgentView[] {
 function shellViews(data: unknown): ShellView[] {
   if (!Array.isArray(data)) return []
   return (data as Record<string, unknown>[]).flatMap((item) => (item && typeof item.name === "string" && typeof item.path === "string" ? [{ name: item.name, path: item.path, acceptable: item.acceptable !== false }] : []))
+}
+
+const MCP_STATUSES = new Set<McpView["status"]>(["connected", "pending", "disabled", "failed", "needs_auth"])
+
+function mcpViews(data: unknown): McpView[] {
+  if (!Array.isArray(data)) return []
+  return data.flatMap((item) => {
+    const record = item as { name?: unknown; status?: { status?: unknown; error?: unknown } }
+    if (typeof record?.name !== "string") return []
+    const status = record.status?.status
+    const error = record.status?.error
+    return [{ name: record.name, status: MCP_STATUSES.has(status as McpView["status"]) ? (status as McpView["status"]) : "unknown", ...(typeof error === "string" && error ? { error } : {}) }]
+  })
 }

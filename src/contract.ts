@@ -23,6 +23,8 @@ export const Configurator = Ipc.define({
     save: { input: Edit, output: Schema.Json },
     history: { input: Schema.Struct({ file: Schema.String }), output: Schema.Json },
     rollback: { input: Schema.Struct({ location: Schema.String, file: Schema.String, id: Schema.String }), output: Schema.Json },
+    /** Connects or disconnects an MCP server the server lists; changes the server's running state only. */
+    mcpAction: { input: Schema.Struct({ location: Schema.String, name: Schema.String, action: Schema.Literals(["connect", "disconnect"]) }), output: Schema.Json },
   },
   events: {
     /** Something a window shows may have changed: a configuration file, or the server's view of it. */

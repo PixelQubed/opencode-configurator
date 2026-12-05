@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { validate, type Json } from "../src/shared/core/options"
 import { combine, provenance, ruleAt, unitOf } from "../src/core/merge"
-import { covers, evaluate, matches, shadowed } from "../src/core/permissions"
+import { covers, evaluate, matches, shadowed, withDraft } from "../src/core/permissions"
 import { availability, formatModel, parseModel } from "../src/core/models"
 import { configSchema, discriminator, schemaAt } from "../src/core/schema"
 import { diffLines, redact } from "../src/core/diff"
@@ -237,5 +237,31 @@ describe("list edits", () => {
     expect(applyMinimal('{ "a": 1, "b": { "c": 1, "d": 2 } }', [{ path: ["b", "c"], value: undefined }])).toBe('{ "a": 1, "b": { "d": 2 } }')
     expect(applyMinimal('{ "a": 1, "b": 2 }', [{ path: ["b"], value: undefined }])).toBe('{ "a": 1 }')
     expect(applyMinimal(one, [{ path: ["absent"], value: undefined }])).toBe(one)
+  })
+})
+
+describe("agent rules with unsaved changes", () => {
+  const r = (action: string, resource: string, effect: "allow" | "ask" | "deny" = "allow") => ({ action, resource, effect })
+  const builtin = [r("*", "*"), r("read", "*.env", "ask")]
+  const restrict = [r("edit", ".git/*", "deny")]
+  const g = [r("shell", "*", "ask")]
+  const mine = [r("shell", "git *")]
+  const agentRules = [r("webfetch", "*", "deny")]
+  const list = [...builtin, ...g, ...mine, ...agentRules, ...restrict]
+  test("the edited file's rules are replaced at their place", () => {
+    const out = withDraft({ list, top: [g, mine], own: [[], agentRules], at: 1, draftTop: [...mine, r("shell", "rm *", "deny")], draftOwn: [] })!
+    expect(out.map((item) => item.rule)).toEqual([...builtin, ...g, ...mine, r("shell", "rm *", "deny"), ...restrict])
+    expect(out.filter((item) => item.origin === "draft").length).toBe(2)
+    expect(out.filter((item) => item.origin === "saved").length).toBe(0)
+    // The removed agent rule (it was in the edited file) is gone; without changes the list is the server's.
+    const same = withDraft({ list, top: [g, mine], own: [[], agentRules], at: 1, draftTop: mine, draftOwn: agentRules })!
+    expect(same.map((item) => item.rule)).toEqual(list)
+    expect(same.filter((item) => item.origin === "saved").length).toBe(2)
+  })
+  test("a file with no saved rules is placed next to the others; nothing to anchor on is undefined", () => {
+    const out = withDraft({ list: [...builtin, ...g, ...agentRules, ...restrict], top: [g, []], own: [[], agentRules], at: 1, draftTop: [r("grep", "*")], draftOwn: [] })
+    expect(out?.map((item) => item.rule)).toEqual([...builtin, ...g, r("grep", "*"), ...restrict])
+    expect(withDraft({ list: builtin, top: [[]], own: [[]], at: 0, draftTop: [r("grep", "*")], draftOwn: [] })).toBeUndefined()
+    expect(withDraft({ list, top: [[r("nope", "x")]], own: [[]], at: 0, draftTop: [], draftOwn: [] })).toBeUndefined()
   })
 })
