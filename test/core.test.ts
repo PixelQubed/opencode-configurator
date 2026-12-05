@@ -211,6 +211,22 @@ describe("list edits", () => {
     expect(listSteps([a, b, c], [c, a])).toBeUndefined()
     expect(parseJsonc(applyMinimal(many, [{ path: ["permissions"], value: [c, a] }])).value).toEqual({ permissions: [c, a] })
   })
+  test("a removed item takes the comment lines above it; other comments stay", () => {
+    expect(applyMinimal(many, [{ path: ["permissions"], value: [b, c] }])).toBe(many.replace('    // first\n    { "action": "a", "resource": "*", "effect": "ask" },\n', ""))
+    const tail = '{\n  "p": [\n    1, // about one\n    // about two\n    2\n  ]\n}\n'
+    expect(applyMinimal(tail, [{ path: ["p"], value: [1] }])).toBe('{\n  "p": [\n    1 // about one\n  ]\n}\n')
+    // A blank line separates a comment from the item below it, so that comment stays.
+    const apart = '{\n  "p": [\n    // the list\n\n    1,\n    2\n  ]\n}\n'
+    expect(applyMinimal(apart, [{ path: ["p"], value: [2] }])).toBe('{\n  "p": [\n    // the list\n\n    2\n  ]\n}\n')
+  })
+  test("reordering moves items with their comments", () => {
+    const moved = applyMinimal(many, [{ path: ["permissions"], value: [b, c, a] }])
+    expect(parseJsonc(moved).value).toEqual({ permissions: [b, c, a] })
+    expect(moved).toBe('{\n  "permissions": [\n    { "action": "b", "resource": "*", "effect": "deny" },\n    {\n      "action": "c",\n      "resource": "*",\n      "effect": "allow"\n    },\n    // first\n    { "action": "a", "resource": "*", "effect": "ask" }\n  ]\n}\n')
+    const line = '{ "p": [ 1, { "x": 2 }, 3 ] }'
+    expect(applyMinimal(line, [{ path: ["p"], value: [3, 1, { x: 2 }] }])).toBe('{ "p": [ 3, 1, { "x": 2 } ] }')
+    expect(applyMinimal(one, [{ path: ["permissions"], value: [] }])).toBe(one.replace(/\[ .* \]/, "[]"))
+  })
   test("removing an added setting gives back the file as it was, neighbours unformatted", () => {
     // Found in the isolated Desktop: rolling back an added agent spread the one-line rule list over several lines.
     const added = one.replace("],\n}", '],\n  "agents": {\n    "build": {\n      "model": "opencode/big-pickle"\n    }\n  },\n}')

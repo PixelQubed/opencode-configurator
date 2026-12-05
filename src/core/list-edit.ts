@@ -2,8 +2,9 @@
  * Minimal edits for lists. The shared JSONC editor (src/shared/core/jsonc-edit.ts) replaces a changed list whole,
  * which rewrites every item's formatting and the comments between items. Here a list whose items were only appended,
  * only removed, or replaced one for one is edited item by item, in the style the list already uses (items on one
- * line, or spread over several), so adding a permission rule leaves the other rules exactly as written. Any other list
- * change, and a list that is empty, falls back to the shared editor.
+ * line, or spread over several), so adding a permission rule leaves the other rules exactly as written. A removed item
+ * takes the comment lines written right above it; a list that is only reordered has its items moved, each with its
+ * comments. Any other list change, and a list that is empty, falls back to the shared editor.
  */
 import { type Node, parse, parseTree, findNodeAtLocation } from "jsonc-parser"
 import { type Change, applyChanges } from "../shared/core/jsonc-edit"
@@ -46,6 +47,32 @@ const unitOf = (text: string) => {
   return match ? (match[1]!.startsWith("\t") ? "\t" : " ".repeat(Math.min(8, match[1]!.length))) : "  "
 }
 
+const ownLine = (text: string, offset: number) => text.slice(lineStart(text, offset), offset).trim() === ""
+
+/**
+ * Where an item's text starts once the comment lines written directly above it are counted as its own: an item on a
+ * line of its own takes the `//` (or one-line `/* … *\/`) lines right above it, up to a blank line, the previous
+ * item or the list's opening bracket (`floor`).
+ */
+function extentStart(text: string, item: Node, floor: number): number {
+  let start = lineStart(text, item.offset)
+  if (!ownLine(text, item.offset)) return item.offset
+  for (;;) {
+    if (start === 0) return start
+    const above = lineStart(text, start - 1)
+    if (above < floor) return start
+    const line = text.slice(above, start).trim()
+    if (!(line.startsWith("//") || (line.startsWith("/*") && line.endsWith("*/")))) return start
+    start = above
+  }
+}
+
+/** The end of the line `offset` is on, or of the item before it, whichever bounds the comments of the next item. */
+const floorAfter = (text: string, offset: number) => {
+  const newline = text.indexOf("\n", offset)
+  return newline < 0 ? text.length : newline + 1
+}
+
 /** An item written like `like` (the neighbour it goes next to): on one line, or spread over lines at `indent`. */
 function render(text: string, value: Json, like: Node, indent: string, eol: string): string {
   const original = text.slice(like.offset, like.offset + like.length)
@@ -80,22 +107,74 @@ function edit(text: string, array: Node, step: Step, eol: string): string | unde
   if (!item) return undefined
   if (items.length === 1) return text.slice(0, array.offset) + "[]" + text.slice(array.offset + array.length)
   const end = item.offset + item.length
+  const previous = items[step.index - 1]
+  const floor = previous ? floorAfter(text, previous.offset + previous.length) : array.offset + 1
+  // An item on lines of its own goes with the comment lines written right above it.
+  const start = extentStart(text, item, floor)
   if (step.index < items.length - 1) {
     // Take the item and its comma; when it has lines of its own, take those whole lines.
     let cursor = end
     while (/[ \t]/.test(text[cursor] ?? "")) cursor++
     if (text[cursor] !== ",") return undefined
     cursor++
-    const start = lineStart(text, item.offset)
-    const ownLine = text.slice(start, item.offset).trim() === ""
     const newline = text.indexOf("\n", cursor)
-    if (ownLine && newline >= 0 && text.slice(cursor, newline).trim() === "") return text.slice(0, start) + text.slice(newline + 1)
+    if (ownLine(text, item.offset) && newline >= 0 && text.slice(cursor, newline).trim() === "") return text.slice(0, start) + text.slice(newline + 1)
     while (/[ \t]/.test(text[cursor] ?? "")) cursor++
     return text.slice(0, item.offset) + text.slice(cursor)
   }
   // The last item: take it with the comma that leads to it.
-  const previous = items[step.index - 1]!
-  return text.slice(0, previous.offset + previous.length) + text.slice(end)
+  const previousEnd = previous!.offset + previous!.length
+  if (ownLine(text, item.offset)) {
+    // Its lines (and its comments) go, and the comma after the previous item; that item's own comment stays.
+    let comma = previousEnd
+    while (/[ \t]/.test(text[comma] ?? "")) comma++
+    if (text[comma] !== ",") return undefined
+    let cut = start
+    if (text[cut - 1] === "\n") cut--
+    if (text[cut - 1] === "\r") cut--
+    if (cut <= comma) return text.slice(0, previousEnd) + text.slice(end)
+    return text.slice(0, comma) + text.slice(comma + 1, cut) + text.slice(end)
+  }
+  return text.slice(0, previousEnd) + text.slice(end)
+}
+
+/** For a list whose items are only reordered: for each new position, the old index of its item; else undefined. */
+export function permutation(base: readonly Json[], next: readonly Json[]): number[] | undefined {
+  if (base.length !== next.length || base.length < 2) return undefined
+  const used = new Set<number>()
+  const order: number[] = []
+  for (const item of next) {
+    const index = base.findIndex((candidate, at) => !used.has(at) && same(candidate, item))
+    if (index < 0) return undefined
+    used.add(index)
+    order.push(index)
+  }
+  return order
+}
+
+/**
+ * Moves items, each with the comment lines above it, into a new order; the commas and anything else between items
+ * stay where they are. Every item must be on lines of its own, or every item on the list's one line.
+ */
+function reorder(text: string, array: Node, order: readonly number[]): string | undefined {
+  const items = array.children ?? []
+  if (items.length !== order.length) return undefined
+  const multiline = items.every((item) => ownLine(text, item.offset))
+  if (!multiline && text.slice(array.offset, array.offset + array.length).includes("\n")) return undefined
+  const slots = items.map((item, index) => {
+    const previous = items[index - 1]
+    const floor = previous ? floorAfter(text, previous.offset + previous.length) : array.offset + 1
+    const start = multiline ? extentStart(text, item, floor) : item.offset
+    return { start, end: item.offset + item.length }
+  })
+  if (slots.some((slot, index) => index > 0 && slot.start < slots[index - 1]!.end)) return undefined
+  let out = text
+  for (let index = slots.length - 1; index >= 0; index--) {
+    const from = slots[order[index]!]!
+    const slot = slots[index]!
+    out = out.slice(0, slot.start) + text.slice(from.start, from.end) + out.slice(slot.end)
+  }
+  return out
 }
 
 const valueAt = (value: unknown, path: readonly string[]): unknown =>
@@ -181,6 +260,14 @@ export function applyMinimal(text: string, list: readonly Change[]): string {
       const array = tree ? findNodeAtLocation(tree, [...change.path]) : undefined
       edited = array?.type === "array" ? edit(edited!, array, step, eol) : undefined
       if (edited === undefined) break
+    }
+    // Only reordered: move the items, with their comments, rather than rewriting the list.
+    const order = !steps || steps.length > 1 ? (Array.isArray(current) && Array.isArray(change.value) ? permutation(current as Json[], change.value as Json[]) : undefined) : undefined
+    if (order) {
+      const tree = parseTree(out, [], { allowTrailingComma: true, disallowComments: false })
+      const array = tree ? findNodeAtLocation(tree, [...change.path]) : undefined
+      const moved = array?.type === "array" ? reorder(out, array, order) : undefined
+      if (moved !== undefined) edited = moved
     }
     // Check the result holds exactly the new list; otherwise let the shared editor replace it.
     if (edited !== undefined && same(valueAt(parse(edited, [], { allowTrailingComma: true }), change.path) as Json, change.value)) out = edited
