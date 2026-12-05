@@ -97,6 +97,8 @@ export interface PlacedRule {
   readonly rule: PermissionRule
   /** `server`: built in or from a file not being edited; `saved` / `draft`: the edited file's rule as saved or as edited. */
   readonly origin: "server" | "saved" | "draft"
+  /** For the edited file's rules: the rule's position in that file's list. */
+  readonly position?: number
 }
 
 const sameRule = (a: PermissionRule, b: PermissionRule) => a.action === b.action && a.resource === b.resource && a.effect === b.effect
@@ -136,19 +138,25 @@ export function withDraft(input: {
   const ownAt = ownStart >= 0 ? ownStart : topStart >= 0 ? topStart + allTop.length : -1
   if (topAt < 0 || ownAt < 0) return undefined
   const before = (blocks: readonly (readonly PermissionRule[])[]) => blocks.slice(0, at).reduce((sum, block) => sum + block.length, 0)
-  const placed = (rules: readonly PermissionRule[], origin: PlacedRule["origin"]) => rules.map((rule) => ({ rule, origin }))
-  const server = (from: number, to: number) => placed(list.slice(from, to), "server")
+  const server = (from: number, to: number) => list.slice(from, to).map((rule): PlacedRule => ({ rule, origin: "server" }))
+  // A rule the saved file already has (each saved rule matched once) is shown as saved even when others changed.
+  const mine = (draft: readonly PermissionRule[], saved: readonly PermissionRule[]) => {
+    const unmatched = [...saved]
+    return draft.map((rule, position): PlacedRule => {
+      const found = unmatched.findIndex((other) => sameRule(other, rule))
+      if (found >= 0) unmatched.splice(found, 1)
+      return { rule, origin: found >= 0 ? "saved" : "draft", position }
+    })
+  }
   const topMine = topAt + before(top)
   const ownMine = ownAt + before(own)
   const savedTop = top[at] ?? []
   const savedOwn = own[at] ?? []
-  const changedTop = !(savedTop.length === input.draftTop.length && savedTop.every((rule, index) => sameRule(rule, input.draftTop[index]!)))
-  const changedOwn = !(savedOwn.length === input.draftOwn.length && savedOwn.every((rule, index) => sameRule(rule, input.draftOwn[index]!)))
   return [
     ...server(0, topMine),
-    ...placed(changedTop ? input.draftTop : savedTop, changedTop ? "draft" : "saved"),
+    ...mine(input.draftTop, savedTop),
     ...server(topMine + savedTop.length, ownMine),
-    ...placed(changedOwn ? input.draftOwn : savedOwn, changedOwn ? "draft" : "saved"),
+    ...mine(input.draftOwn, savedOwn),
     ...server(ownMine + savedOwn.length, list.length),
   ]
 }

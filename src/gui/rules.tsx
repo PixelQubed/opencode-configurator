@@ -4,7 +4,7 @@
  * marks rules a later rule always beats (in this file or a later one), and keeps items it cannot show as rules.
  * The tester evaluates an agent's whole list as the server reports it.
  */
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js"
+import { For, Index, Show, createMemo, createSignal, createUniqueId } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
 import { EFFECTS, KNOWN_ACTIONS, type PermissionRule, evaluate, isRule, shadowed } from "../core/permissions"
 import type { Json, JsonSchema } from "../shared/core/options"
@@ -82,33 +82,34 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
           <span />
         </div>
       </Show>
-      <For each={props.value}>
+      {/* By position: editing a rule keeps its row, so focus stays where it was. */}
+      <Index each={props.value}>
         {(rule, index) => (
-          <div class="cfg-rule" data-finding={findings().has(index()) ? "" : undefined}>
-            <span class="cfg-muted cfg-rule-index">{index() + 1}</span>
+          <div class="cfg-rule" data-finding={findings().has(index) ? "" : undefined}>
+            <span class="cfg-muted cfg-rule-index">{index + 1}</span>
             <Show
-              when={isRule(rule) ? (rule as PermissionRule) : undefined}
-              fallback={<JsonField ctx={props.env.ctx} label={`${t("rules.title")} ${index() + 1}`} value={rule} set={(next) => update(index(), next)} rows={2} />}
+              when={isRule(rule()) ? (rule() as unknown as PermissionRule) : undefined}
+              fallback={<JsonField ctx={props.env.ctx} label={`${t("rules.title")} ${index + 1}`} value={rule()} set={(next) => update(index, next)} rows={2} />}
             >
               {(valid) => (
                 <>
                   <Show
                     when={actions()}
-                    fallback={<input class="cfg-input cfg-mono" list={listId} value={valid().action} aria-label={`${t("rules.action")} ${index() + 1}`} onChange={(event) => setPart(index(), "action", event.currentTarget.value.trim())} />}
+                    fallback={<input class="cfg-input cfg-mono" list={listId} value={valid().action} aria-label={`${t("rules.action")} ${index + 1}`} onChange={(event) => setPart(index, "action", event.currentTarget.value.trim())} />}
                   >
-                    {(list) => <ui.Select label={`${t("rules.action")} ${index() + 1}`} value={valid().action} options={list().map((value) => ({ value, label: value }))} onChange={(next) => setPart(index(), "action", next)} />}
+                    {(list) => <ui.Select label={`${t("rules.action")} ${index + 1}`} value={valid().action} options={list().map((value) => ({ value, label: value }))} onChange={(next) => setPart(index, "action", next)} />}
                   </Show>
-                  <input class="cfg-input cfg-mono" value={valid().resource} aria-label={`${t("rules.resource")} ${index() + 1}`} onChange={(event) => setPart(index(), "resource", event.currentTarget.value)} />
-                  <ui.Select label={`${t("rules.effect")} ${index() + 1}`} value={valid().effect} options={effects().map((value) => ({ value, label: t(`effect.${value}`) }))} onChange={(next) => setPart(index(), "effect", next)} />
+                  <input class="cfg-input cfg-mono" value={valid().resource} aria-label={`${t("rules.resource")} ${index + 1}`} onChange={(event) => setPart(index, "resource", event.currentTarget.value)} />
+                  <ui.Select label={`${t("rules.effect")} ${index + 1}`} value={valid().effect} options={effects().map((value) => ({ value, label: t(`effect.${value}`) }))} onChange={(next) => setPart(index, "effect", next)} />
                 </>
               )}
             </Show>
             <div class="cfg-rule-actions">
-              <ui.IconButton icon="arrow-up" size="small" variant="ghost" label={`${t("field.moveUp")} ${index() + 1}`} disabled={index() === 0} onClick={() => move(index(), -1)} />
-              <ui.IconButton icon="chevron-down" size="small" variant="ghost" label={`${t("field.moveDown")} ${index() + 1}`} disabled={index() === props.value.length - 1} onClick={() => move(index(), 1)} />
-              <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeItem", { name: t("rules.title"), index: index() + 1 })} onClick={() => update(index(), undefined)} />
+              <ui.IconButton icon="arrow-up" size="small" variant="ghost" label={`${t("field.moveUp")} ${index + 1}`} disabled={index === 0} onClick={() => move(index, -1)} />
+              <ui.IconButton icon="chevron-down" size="small" variant="ghost" label={`${t("field.moveDown")} ${index + 1}`} disabled={index === props.value.length - 1} onClick={() => move(index, 1)} />
+              <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeItem", { name: t("rules.title"), index: index + 1 })} onClick={() => update(index, undefined)} />
             </div>
-            <Show when={findings().get(index())}>
+            <Show when={findings().get(index)}>
               {(note) => (
                 <span class="cfg-issue cfg-rule-note" data-tone="warn">
                   {note()}
@@ -117,7 +118,7 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
             </Show>
           </div>
         )}
-      </For>
+      </Index>
       <datalist id={listId}>
         <For each={KNOWN_ACTIONS}>{(action) => <option value={action} />}</For>
       </datalist>

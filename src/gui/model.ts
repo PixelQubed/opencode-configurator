@@ -54,7 +54,11 @@ export function createModel(ctx: Context) {
       do {
         again = false
         try {
-          setSnapshot((await bridge.snapshot({ location: location() })) as unknown as Snapshot)
+          const next = (await bridge.snapshot({ location: location() })) as unknown as Snapshot
+          // The schema arrives as a new copy each time. Keep the one already shown while the server's version is the
+          // same (the main process caches it by version), so the form is not rebuilt and open entries stay open.
+          const previous = snapshot()?.schema
+          setSnapshot(previous && next.schema && previous.version === next.schema.version ? { ...next, schema: previous } : next)
           setError("")
         } catch (cause) {
           setError(message(cause))

@@ -251,8 +251,11 @@ describe("agent rules with unsaved changes", () => {
   test("the edited file's rules are replaced at their place", () => {
     const out = withDraft({ list, top: [g, mine], own: [[], agentRules], at: 1, draftTop: [...mine, r("shell", "rm *", "deny")], draftOwn: [] })!
     expect(out.map((item) => item.rule)).toEqual([...builtin, ...g, ...mine, r("shell", "rm *", "deny"), ...restrict])
-    expect(out.filter((item) => item.origin === "draft").length).toBe(2)
-    expect(out.filter((item) => item.origin === "saved").length).toBe(0)
+    // Only the added rule is unsaved; the file's rules carry their position in the file.
+    expect(out.filter((item) => item.origin !== "server").map((item) => [item.origin, item.position])).toEqual([
+      ["saved", 0],
+      ["draft", 1],
+    ])
     // The removed agent rule (it was in the edited file) is gone; without changes the list is the server's.
     const same = withDraft({ list, top: [g, mine], own: [[], agentRules], at: 1, draftTop: mine, draftOwn: agentRules })!
     expect(same.map((item) => item.rule)).toEqual(list)

@@ -354,7 +354,7 @@ function PermissionsExtra(props: { ctx: Context; env: FormEnv; model: Model; sna
                   <div class="cfg-entry-body">
                     <EffectiveRules
                       ctx={props.ctx}
-                      sources={agent().rules.map((item, index) => ({ rule: item.rule, index, where: item.origin === "server" ? agent().name : item.origin === "draft" ? t("rules.agent.draft") : t("rules.agent.saved"), mine: item.origin !== "server" }))}
+                      sources={agent().rules.map((item, index) => ({ rule: item.rule, index: item.position ?? index, where: item.origin === "server" ? agent().name : item.origin === "draft" ? t("rules.agent.draft") : t("rules.agent.saved"), mine: item.origin !== "server" }))}
                     />
                   </div>
                 </details>

@@ -10,7 +10,7 @@
  *
  * Row layout, list and map editors adapted from OpenCode Extension Manager (src/gui/schema-form.tsx, MIT).
  */
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, type JSX } from "solid-js"
+import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, type JSX } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
 import { alternatives, discriminator } from "../core/schema"
 import { type Issue, type Json, type JsonObject, type JsonSchema, MASK, isSecret, validate } from "../shared/core/options"
@@ -396,15 +396,18 @@ function Row(props: FieldProps & { kind: Kind }) {
 
 /** An object with declared settings: its own heading, then a row per setting. */
 export function Group(props: FieldProps) {
-  const entries = () =>
-    Object.entries(props.schema.properties ?? {}).filter(([key, property]) => !props.hide?.has(key) && !hiddenProperty(key, property, isObject(props.value) ? props.value[key] : undefined))
+  // Keyed by name: new [key, schema] pairs on each change would rebuild every row (closing open entries).
+  const keys = () =>
+    Object.entries(props.schema.properties ?? {})
+      .filter(([key, property]) => !props.hide?.has(key) && !hiddenProperty(key, property, isObject(props.value) ? props.value[key] : undefined))
+      .map(([key]) => key)
   const body = () => (
     <div class="cfg-rows">
-      <For each={entries()}>
-        {([key, property]) => (
+      <For each={keys()}>
+        {(key) => (
           <Field
             env={props.env}
-            schema={property}
+            schema={props.schema.properties![key]!}
             path={[...props.path, key]}
             name={key}
             required={(props.schema.required ?? []).includes(key)}
@@ -573,20 +576,21 @@ function Items(props: FieldProps) {
   }
   const control = (
     <div class="cfg-items">
-      <For each={list()}>
+      {/* By position, so editing an item keeps its row (and focus). */}
+      <Index each={list()}>
         {(item, index) => (
           <div class="cfg-item">
             <div class="cfg-item-head">
-              <span class="cfg-muted">{index() + 1}</span>
+              <span class="cfg-muted">{index + 1}</span>
               <span class="cfg-spacer" />
-              <ui.IconButton icon="arrow-up" size="small" variant="ghost" label={t("field.moveUp")} disabled={index() === 0} onClick={() => move(index(), -1)} />
-              <ui.IconButton icon="chevron-down" size="small" variant="ghost" label={t("field.moveDown")} disabled={index() === list().length - 1} onClick={() => move(index(), 1)} />
-              <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeItem", { name: label(), index: index() + 1 })} onClick={() => update(index(), undefined)} />
+              <ui.IconButton icon="arrow-up" size="small" variant="ghost" label={t("field.moveUp")} disabled={index === 0} onClick={() => move(index, -1)} />
+              <ui.IconButton icon="chevron-down" size="small" variant="ghost" label={t("field.moveDown")} disabled={index === list().length - 1} onClick={() => move(index, 1)} />
+              <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeItem", { name: label(), index: index + 1 })} onClick={() => update(index, undefined)} />
             </div>
-            <Field env={props.env} schema={props.schema.items!} path={[...props.path, String(index())]} name={String(index())} value={item} inList bare onChange={(next) => update(index(), next ?? initial(props.schema.items!))} />
+            <Field env={props.env} schema={props.schema.items!} path={[...props.path, String(index)]} name={String(index)} value={item()} inList bare onChange={(next) => update(index, next ?? initial(props.schema.items!))} />
           </div>
         )}
-      </For>
+      </Index>
       <div>
         <ui.Button size="small" variant="ghost" icon="plus-small" onClick={() => write([...list(), initial(props.schema.items!)])}>
           {t("field.addItem")}
@@ -733,26 +737,26 @@ function ListEditor(props: { ctx: Context; id: string; label: string; schema: Js
   const first = (props.schema.enum?.[0] ?? (kind() === "number" || kind() === "integer" ? 0 : "")) as Json
   return (
     <div class="cfg-list" id={props.id} role="group" aria-label={props.label}>
-      <For each={props.value}>
+      <Index each={props.value}>
         {(item, index) => (
           <div>
             <Show
               when={kind() === "enum"}
               fallback={
-                <input class="cfg-input" value={String(item)} aria-label={t("field.item", { name: props.label, index: index() + 1 })} aria-invalid={props.invalid} onChange={(event) => update(index(), scalarInput(kind(), event.currentTarget.value))} />
+                <input class="cfg-input" value={String(item())} aria-label={t("field.item", { name: props.label, index: index + 1 })} aria-invalid={props.invalid} onChange={(event) => update(index, scalarInput(kind(), event.currentTarget.value))} />
               }
             >
               <ui.Select
-                label={t("field.item", { name: props.label, index: index() + 1 })}
-                value={JSON.stringify(item)}
+                label={t("field.item", { name: props.label, index: index + 1 })}
+                value={JSON.stringify(item())}
                 options={(props.schema.enum ?? []).map((option) => ({ value: JSON.stringify(option), label: String(option) }))}
-                onChange={(next) => update(index(), JSON.parse(next) as Json)}
+                onChange={(next) => update(index, JSON.parse(next) as Json)}
               />
             </Show>
-            <ui.IconButton icon="close-small" size="small" variant="ghost" label={t("field.removeItem", { name: props.label, index: index() + 1 })} onClick={() => update(index(), undefined)} />
+            <ui.IconButton icon="close-small" size="small" variant="ghost" label={t("field.removeItem", { name: props.label, index: index + 1 })} onClick={() => update(index, undefined)} />
           </div>
         )}
-      </For>
+      </Index>
       <div>
         <ui.Button size="small" variant="ghost" icon="plus-small" onClick={() => props.set([...props.value, first])}>
           {t("field.addItem")}
@@ -782,22 +786,26 @@ function MapEditor(props: { ctx: Context; id: string; label: string; schema: Jso
   }
   return (
     <div class="cfg-list cfg-map" id={props.id} role="group" aria-label={props.label}>
-      <For each={Object.entries(props.value)}>
-        {([key, item]) => (
+      <Index each={Object.entries(props.value)}>
+        {(entry) => {
+          const key = () => entry()[0]
+          const item = () => entry()[1]
+          return (
           <div>
-            <input class="cfg-input cfg-mono" value={key} aria-label={t("field.mapKey", { name: props.label })} onChange={(event) => rename(key, event.currentTarget.value)} />
+            <input class="cfg-input cfg-mono" value={key()} aria-label={t("field.mapKey", { name: props.label })} onChange={(event) => rename(key(), event.currentTarget.value)} />
             <input
               class="cfg-input"
-              type={item === MASK ? "text" : isSecret(key, props.schema) ? "password" : "text"}
-              value={String(item)}
-              aria-label={t("field.mapValue", { name: props.label, key })}
+              type={item() === MASK ? "text" : isSecret(key(), props.schema) ? "password" : "text"}
+              value={String(item())}
+              aria-label={t("field.mapValue", { name: props.label, key: key() })}
               aria-invalid={props.invalid}
-              onChange={(event) => update(key, scalarInput(kind(), event.currentTarget.value))}
+              onChange={(event) => update(key(), scalarInput(kind(), event.currentTarget.value))}
             />
-            <ui.IconButton icon="close-small" size="small" variant="ghost" label={t("field.removeEntry", { key })} onClick={() => update(key, undefined)} />
+            <ui.IconButton icon="close-small" size="small" variant="ghost" label={t("field.removeEntry", { key: key() })} onClick={() => update(key(), undefined)} />
           </div>
-        )}
-      </For>
+          )
+        }}
+      </Index>
       <div>
         <input class="cfg-input cfg-mono" value={name()} placeholder={t("field.mapNew")} aria-label={t("field.mapKey", { name: props.label })} onInput={(event) => setName(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && add()} />
         <ui.Button size="small" variant="ghost" icon="plus-small" disabled={!name().trim() || name().trim() in props.value} onClick={add}>
