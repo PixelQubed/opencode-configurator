@@ -155,6 +155,7 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
   const ui = props.env.ctx.ui
   const t = props.env.ctx.t as T
   const label = () => props.label ?? props.schema.title ?? humanise(props.name)
+  const key = () => (label() !== props.name && !/^\d+$/.test(props.name) ? props.name : undefined)
   const at = () => pointer(props.path)
   const mine = () => props.env.issues().filter((issue) => (props.group ? issue.path === at() : issue.path === at() || issue.path.startsWith(`${at()}/`)))
   const origin = () => (props.inList ? undefined : props.env.origin(props.path))
@@ -177,9 +178,6 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
       <div class={props.group ? "cfg-group-head" : "cfg-row-text"}>
         <label class="cfg-label" for={props.labelFor}>
           {label()}
-          <Show when={label() !== props.name && !/^\d+$/.test(props.name)}>
-            <span class="cfg-mono cfg-muted">{props.name}</span>
-          </Show>
           <Show when={props.required}>
             <span class="cfg-tag" data-tone="warn">{t("field.required")}</span>
           </Show>
@@ -188,7 +186,15 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
         <Show when={help()}>
           <span class="cfg-help">{help()}</span>
         </Show>
-        <Show when={origin()}>{(found) => <OriginNote t={t} origin={found()} />}</Show>
+        {/* The setting's own name in the file, then where its value comes from when that is not this file. */}
+        <Show when={key() || origin()}>
+          <span class="cfg-meta">
+            <Show when={key()}>
+              <span class="cfg-mono">{key()}</span>
+            </Show>
+            <Show when={origin()}>{(found) => <OriginNote t={t} origin={found()} />}</Show>
+          </span>
+        </Show>
         <Show when={props.value === MASK}>
           <span class="cfg-help">{t("field.hidden")}</span>
         </Show>
@@ -214,9 +220,12 @@ function Reset(props: FieldProps & { label: string }) {
   const ui = props.env.ctx.ui
   const t = props.env.ctx.t as T
   return (
-    <ui.Tooltip value={t("field.reset")}>
-      <ui.IconButton icon="reset" size="small" variant="ghost" label={t("field.resetNamed", { name: props.label })} disabled={props.value === undefined} onClick={() => props.onChange(undefined)} />
-    </ui.Tooltip>
+    // Hidden, not removed, while nothing is set: controls stay aligned from row to row.
+    <span class="cfg-reset" data-idle={props.value === undefined ? "" : undefined}>
+      <ui.Tooltip value={t("field.reset")}>
+        <ui.IconButton icon="reset" size="small" variant="ghost" label={t("field.resetNamed", { name: props.label })} disabled={props.value === undefined} onClick={() => props.onChange(undefined)} />
+      </ui.Tooltip>
+    </span>
   )
 }
 
@@ -820,14 +829,44 @@ function MapEditor(props: { ctx: Context; id: string; label: string; schema: Jso
 export function SectionFields(props: { env: FormEnv; root: JsonSchema; keys: readonly string[]; value: JsonObject; set: (key: string, value: Json | undefined) => void }) {
   const t = props.env.ctx.t as T
   const keys = () => props.keys.filter((key) => props.root.properties?.[key])
+  // A section of one object setting (such as `mcp`) shows its settings as the section's rows: the section heading
+  // already names it, so a second heading and a level of indentation would add nothing.
+  const only = () => (keys().length === 1 && Object.keys(props.root.properties![keys()[0]!]!.properties ?? {}).length > 0 ? keys()[0] : undefined)
   return (
     <Show when={keys().length > 0} fallback={<p class="cfg-empty">{t("section.empty")}</p>}>
       <div class="cfg-card">
-        <For each={keys()}>
-          {(key) => <Field env={props.env} schema={props.root.properties![key]!} path={[key]} name={key} value={props.value[key]} onChange={(next) => props.set(key, next)} />}
-        </For>
+        <Show
+          when={only()}
+          fallback={
+            <For each={keys()}>
+              {(key) => <Field env={props.env} schema={props.root.properties![key]!} path={[key]} name={key} value={props.value[key]} onChange={(next) => props.set(key, next)} />}
+            </For>
+          }
+        >
+          {(key) => <Field env={props.env} schema={props.root.properties![key()]!} path={[key()]} name={key()} value={props.value[key()]} bare onChange={(next) => props.set(key(), next && typeof next === "object" && !Array.isArray(next) && !Object.keys(next).length ? undefined : next)} />}
+        </Show>
       </div>
     </Show>
   )
 }
 
+/** A titled section of a page, as the native settings pages head their lists. */
+export function Sec(props: { title?: string; description?: string; actions?: JSX.Element; children: JSX.Element }) {
+  return (
+    <section class="cfg-sec" aria-label={props.title}>
+      <Show when={props.title || props.actions}>
+        <div class="cfg-sec-head">
+          <Show when={props.title}>
+            <h3 class="cfg-sec-title">{props.title}</h3>
+          </Show>
+          <span class="cfg-spacer" />
+          {props.actions}
+        </div>
+      </Show>
+      <Show when={props.description}>
+        <p class="cfg-help">{props.description}</p>
+      </Show>
+      {props.children}
+    </section>
+  )
+}

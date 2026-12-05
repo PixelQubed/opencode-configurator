@@ -90,9 +90,7 @@ export function ModelCatalogue(props: { ctx: Context; models: readonly Available
   })
   return (
     <div class="cfg-card cfg-pad">
-      <h4 class="cfg-heading">{t("catalogue.title")}</h4>
-      <p class="cfg-help">{t("catalogue.intro")}</p>
-      <input class="cfg-input" type="search" value={filter()} placeholder={t("catalogue.filter")} aria-label={t("catalogue.filter")} onInput={(event) => setFilter(event.currentTarget.value)} />
+      <input class="cfg-input cfg-search" type="search" value={filter()} placeholder={t("catalogue.filter")} aria-label={t("catalogue.filter")} onInput={(event) => setFilter(event.currentTarget.value)} />
       <Show when={groups().length > 0} fallback={<p class="cfg-muted">{props.models.length ? t("catalogue.noMatch") : t("model.none")}</p>}>
         <For each={groups()}>
           {([provider, models]) => (

@@ -9,7 +9,7 @@ import { type PlacedRule, rulesOf, withDraft } from "../core/permissions"
 import { SERVICE_SCHEMA } from "../core/service"
 import { type Issue, type Json, type JsonObject, validate } from "../shared/core/options"
 import type { Diagnostic, HistoryEntry, Preview, Snapshot } from "../types"
-import { Field, type FormEnv, JsonField, SectionFields } from "./form"
+import { Field, type FormEnv, JsonField, Sec, SectionFields } from "./form"
 import { layerName, layerValues, originOf, show } from "./format"
 import type { Model, Target } from "./model"
 import { EffectiveRules, RuleTester, ruleSources } from "./rules"
@@ -30,7 +30,8 @@ export const SECTIONS = {
   experimental: ["experimental", "websearch"],
 } as const satisfies Record<string, readonly string[]>
 
-type Section = keyof typeof SECTIONS | "other" | "json" | "sources" | "diagnostics" | "history"
+/** The page's tabs. Each groups several of the sections above under headings, as the native settings pages do. */
+type Section = "general" | "models" | "agents" | "permissions" | "extensions" | "files" | "diagnostics" | "history"
 const NAMED = new Set<string>(Object.values(SECTIONS).flat())
 
 export function ConfigurationPage(props: { ctx: Context; model: Model; target?: string }) {
@@ -39,7 +40,8 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
   const t = ctx.t as T
   const initialSection = (): Section => {
     const wanted = props.target
-    if (wanted === "agents" || wanted === "permissions" || wanted === "mcp" || wanted === "diagnostics") return wanted
+    if (wanted === "agents" || wanted === "permissions" || wanted === "diagnostics") return wanted
+    if (wanted === "mcp") return "extensions"
     return "general"
   }
   const [section, setSection] = createSignal<Section>(initialSection())
@@ -86,32 +88,26 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
     { value: "models", label: t("section.models") },
     { value: "agents", label: t("section.agents") },
     { value: "permissions", label: t("section.permissions") },
-    { value: "mcp", label: t("section.mcp") },
-    { value: "skills", label: t("section.skills") },
-    { value: "context", label: t("section.context") },
-    { value: "server", label: t("section.server") },
-    { value: "experimental", label: t("section.experimental") },
-    { value: "other", label: t("section.other") },
-    { value: "json", label: t("section.json") },
-    { value: "sources", label: t("section.sources") },
+    { value: "extensions", label: t("section.extensions") },
+    { value: "files", label: t("section.files") },
     { value: "diagnostics", label: t("section.diagnostics"), count: snapshot()?.diagnostics.length },
     { value: "history", label: t("section.history") },
   ]
 
-  /** A section of generated settings for the edited file, with a parse error or missing schema explained. */
-  const settings = (keys: readonly string[], extra?: JSX.Element, before?: JSX.Element) => (
+  /** Content that edits the chosen file, or why it cannot: no file, a parse error, or no schema. */
+  const editable = (content: () => JSX.Element) => (
     <Show when={target()} fallback={<p class="cfg-empty">{t("file.none")}</p>}>
       {(current) => (
         <Show when={!current().parseError} fallback={<p class="cfg-banner" data-tone="danger">{t("file.parse", { error: current().parseError })}</p>}>
-          {before}
           <Show when={root()} fallback={<p class="cfg-banner" data-tone="warn">{t("schema.unavailable")}</p>}>
-            {(schema) => <SectionFields env={env} root={schema()} keys={keys} value={draft()} set={set} />}
+            {content()}
           </Show>
-          {extra}
         </Show>
       )}
     </Show>
   )
+  /** The generated rows of some of the file's settings. */
+  const fields = (keys: readonly string[]) => <SectionFields env={env} root={root()!} keys={keys} value={draft()} set={set} />
 
   return (
     <ui.SettingsLayout
@@ -137,53 +133,82 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
                 <p class="cfg-banner" data-tone="warn">{t("schema.partial", { shapes: current().schema!.unresolved.join(", ") })}</p>
               </Show>
               <Scope ctx={ctx} model={model} snapshot={current()} />
-              <div class="cfg-tabs">
+              <div class="cfg-body">
                 <Tabs ctx={ctx} value={section()} items={tabs()} change={setSection} errors={errors()} />
-              </div>
-              <div class="cfg-section" role="tabpanel" aria-label={tabs().find((tab) => tab.value === section())?.label}>
-                {(() => {
-                  switch (section()) {
-                    case "general":
-                    case "mcp":
-                    case "skills":
-                    case "context":
-                      return settings(SECTIONS[section() as "general"])
-                    case "models":
-                      return settings(SECTIONS.models, <ModelCatalogue ctx={ctx} models={current().models} />, <p class="cfg-muted">{ctx.plural("model.count", current().models.length)}</p>)
-                    case "agents":
-                      return settings(SECTIONS.agents)
-                    case "permissions":
-                      return settings(SECTIONS.permissions, <PermissionsExtra ctx={ctx} env={env} model={model} snapshot={current()} draft={draft()} />)
-                    case "server":
-                      return (
-                        <>
-                          {settings(SECTIONS.server)}
-                          <ServiceEditor ctx={ctx} model={model} />
-                        </>
-                      )
-                    case "experimental":
-                      return settings(SECTIONS.experimental)
-                    case "other":
-                      return settings(other(), <Unknown ctx={ctx} env={env} keys={unknown()} value={draft()} set={set} />)
-                    case "json":
-                      return (
-                        <Show when={target()} fallback={<p class="cfg-empty">{t("file.none")}</p>}>
-                          {(file) => (
-                            <div class="cfg-card cfg-pad">
-                              <p class="cfg-help">{t("json.intro")}</p>
-                              <JsonField ctx={ctx} label={t("section.json")} value={draft()} rows={24} set={(next) => model.put(file(), next && typeof next === "object" && !Array.isArray(next) ? (next as JsonObject) : {})} />
-                            </div>
-                          )}
-                        </Show>
-                      )
-                    case "sources":
-                      return <Sources ctx={ctx} snapshot={current()} />
-                    case "diagnostics":
-                      return <Diagnostics ctx={ctx} snapshot={current()} />
-                    case "history":
-                      return <History ctx={ctx} model={model} />
-                  }
-                })()}
+                <div class="cfg-section" role="tabpanel" aria-label={tabs().find((tab) => tab.value === section())?.label}>
+                  {(() => {
+                    switch (section()) {
+                      case "general":
+                        return (
+                          <>
+                            {editable(() => (
+                              <>
+                                <Sec title={t("group.general")}>{fields(SECTIONS.general)}</Sec>
+                                <Sec title={t("group.context")}>{fields(SECTIONS.context)}</Sec>
+                                <Sec title={t("group.server")}>{fields(SECTIONS.server)}</Sec>
+                                <Sec title={t("group.experimental")}>{fields(SECTIONS.experimental)}</Sec>
+                                <Show when={other().length > 0 || unknown().length > 0}>
+                                  <Sec title={t("group.other")}>
+                                    <Show when={other().length > 0}>{fields(other())}</Show>
+                                    <Unknown ctx={ctx} env={env} keys={unknown()} value={draft()} set={set} />
+                                  </Sec>
+                                </Show>
+                              </>
+                            ))}
+                            <ServiceEditor ctx={ctx} model={model} />
+                          </>
+                        )
+                      case "models":
+                        return (
+                          <>
+                            {editable(() => (
+                              <Sec title={t("group.models")} description={ctx.plural("model.count", current().models.length)}>
+                                {fields(SECTIONS.models)}
+                              </Sec>
+                            ))}
+                            <Sec title={t("catalogue.title")} description={t("catalogue.intro")}>
+                              <ModelCatalogue ctx={ctx} models={current().models} />
+                            </Sec>
+                          </>
+                        )
+                      case "agents":
+                        return editable(() => <Sec title={t("group.agents")}>{fields(SECTIONS.agents)}</Sec>)
+                      case "permissions":
+                        return editable(() => (
+                          <>
+                            <Sec title={t("group.permissions")}>{fields(SECTIONS.permissions)}</Sec>
+                            <PermissionsExtra ctx={ctx} env={env} model={model} snapshot={current()} draft={draft()} />
+                          </>
+                        ))
+                      case "extensions":
+                        return editable(() => (
+                          <>
+                            <Sec title={t("group.mcp")}>{fields(SECTIONS.mcp)}</Sec>
+                            <Sec title={t("group.skills")}>{fields(SECTIONS.skills)}</Sec>
+                          </>
+                        ))
+                      case "files":
+                        return (
+                          <>
+                            <Sec title={t("group.sources")} description={t("sources.intro")}>
+                              <Sources ctx={ctx} snapshot={current()} />
+                            </Sec>
+                            <Show when={target() && !target()!.parseError}>
+                              <Sec title={t("group.json")} description={t("json.intro")}>
+                                <div class="cfg-card cfg-pad">
+                                  <JsonField ctx={ctx} label={t("group.json")} value={draft()} rows={24} set={(next) => model.put(target()!, next && typeof next === "object" && !Array.isArray(next) ? (next as JsonObject) : {})} />
+                                </div>
+                              </Sec>
+                            </Show>
+                          </>
+                        )
+                      case "diagnostics":
+                        return <Diagnostics ctx={ctx} snapshot={current()} />
+                      case "history":
+                        return <History ctx={ctx} model={model} />
+                    }
+                  })()}
+                </div>
               </div>
               <Show when={target()}>{(file) => <SaveBar ctx={ctx} model={model} target={file()} />}</Show>
             </>
@@ -212,28 +237,33 @@ function Scope(props: { ctx: Context; model: Model; snapshot: Snapshot }) {
     })
   const current = () => props.model.layer()
   return (
-    <div class="cfg-scope">
-      <div class="cfg-scope-field">
-        <span class="cfg-label">{t("scope.label")}</span>
-        <ui.Select label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
+    <div class="cfg-card cfg-scope">
+      <div class="cfg-row">
+        <div class="cfg-row-text">
+          <span class="cfg-label">{t("scope.label")}</span>
+          <span class="cfg-help">{t("scope.help")}</span>
+        </div>
+        <div class="cfg-row-control">
+          <ui.Select label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
+        </div>
       </div>
-      <div class="cfg-scope-field">
-        <span class="cfg-label">{t("file.label")}</span>
-        <ui.Select label={t("file.label")} value={current()?.id} options={files()} onChange={(next) => props.model.choose(next)} />
+      <div class="cfg-row">
+        <div class="cfg-row-text">
+          <span class="cfg-label">
+            {t("file.label")}
+            <Show when={current()?.secrets}>
+              {(count) => <span class="cfg-tag" data-tone="info">{props.ctx.plural("file.secrets", count())}</span>}
+            </Show>
+          </span>
+          <Show when={current()}>{(layer) => <span class="cfg-meta cfg-mono">{layer().path}</span>}</Show>
+          <Show when={props.snapshot.server.version}>
+            <span class="cfg-meta">{t("server.version", { version: props.snapshot.server.version })}</span>
+          </Show>
+        </div>
+        <div class="cfg-row-control">
+          <ui.Select label={t("file.label")} value={current()?.id} options={files()} onChange={(next) => props.model.choose(next)} />
+        </div>
       </div>
-      <Show when={current()}>
-        {(layer) => (
-          <div class="cfg-scope-meta">
-            <span class="cfg-mono cfg-muted">{layer().path}</span>
-            <Show when={layer().secrets > 0}>
-              <span class="cfg-tag" data-tone="info">{props.ctx.plural("file.secrets", layer().secrets)}</span>
-            </Show>
-            <Show when={props.snapshot.server.version}>
-              <span class="cfg-tag">{t("server.version", { version: props.snapshot.server.version })}</span>
-            </Show>
-          </div>
-        )}
-      </Show>
     </div>
   )
 }
@@ -243,7 +273,7 @@ function Tabs(props: { ctx: Context; value: Section; items: readonly { value: Se
   const t = props.ctx.t as T
   return (
     <div
-      class="cfg-segmented"
+      class="cfg-tabs"
       role="tablist"
       aria-label={t("section.list")}
       onKeyDown={(event) => {
@@ -327,14 +357,14 @@ function PermissionsExtra(props: { ctx: Context; env: FormEnv; model: Model; sna
   })
   return (
     <>
-      <div class="cfg-card cfg-pad">
-        <h4 class="cfg-heading">{t("rules.effective")}</h4>
-        <p class="cfg-help">{t("rules.effective.intro")}</p>
-        <EffectiveRules ctx={props.ctx} sources={sources()} />
-      </div>
-      <Show when={props.snapshot.agents.length > 0}>
+      <Sec title={t("rules.effective")} description={t("rules.effective.intro")}>
         <div class="cfg-card cfg-pad">
-          <h4 class="cfg-heading">{t("rules.tester")}</h4>
+          <EffectiveRules ctx={props.ctx} sources={sources()} />
+        </div>
+      </Sec>
+      <Show when={props.snapshot.agents.length > 0}>
+        <Sec title={t("rules.tester")}>
+        <div class="cfg-card cfg-pad">
           <RuleTester ctx={props.ctx} agents={agents().map((agent) => ({ id: agent.id, name: agent.name, permissions: agent.rules.map((item) => item.rule) }))} />
           {/* Keyed by id, so an open list stays open while rules are edited. */}
           <For each={agents().map((agent) => agent.id)}>
@@ -362,6 +392,7 @@ function PermissionsExtra(props: { ctx: Context; env: FormEnv; model: Model; sna
             }}
           </For>
         </div>
+        </Sec>
       </Show>
     </>
   )
@@ -384,17 +415,15 @@ function ServiceEditor(props: { ctx: Context; model: Model }) {
   return (
     <Show when={target()}>
       {(current) => (
-        <div class="cfg-service">
-          <h4 class="cfg-heading">{t("service.title")}</h4>
-          <p class="cfg-help">{t("service.intro")}</p>
-          <p class="cfg-mono cfg-muted">{current().file}</p>
+        <Sec title={t("service.title")} description={t("service.intro")}>
+          <p class="cfg-meta cfg-mono">{current().file}</p>
           <Show when={!current().parseError} fallback={<p class="cfg-banner" data-tone="danger">{t("service.parse", { error: current().parseError })}</p>}>
             <div class="cfg-card">
               <Field env={env} schema={SERVICE_SCHEMA} path={[]} name="service" value={value()} bare onChange={(next) => props.model.put(current(), (next ?? {}) as JsonObject)} />
             </div>
             <SaveBar ctx={props.ctx} model={props.model} target={current()} />
           </Show>
-        </div>
+        </Sec>
       )}
     </Show>
   )
@@ -522,7 +551,6 @@ function Sources(props: { ctx: Context; snapshot: Snapshot }) {
   const t = props.ctx.t as T
   return (
     <div class="cfg-card cfg-pad">
-      <p class="cfg-help">{t("sources.intro")}</p>
       <ol class="cfg-sources">
         <For each={props.snapshot.layers}>
           {(layer) => (
@@ -641,9 +669,9 @@ function History(props: { ctx: Context; model: Model }) {
     await load()
   }
   return (
-    <div class="cfg-card cfg-pad">
-      <p class="cfg-help">{t("history.intro")}</p>
-      <Show when={entries().length > 0} fallback={<p class="cfg-muted">{t("history.none")}</p>}>
+    <Sec description={t("history.intro")}>
+      <Show when={entries().length > 0} fallback={<p class="cfg-empty cfg-card">{t("history.none")}</p>}>
+        <div class="cfg-card cfg-pad">
         <ol class="cfg-history">
           <For each={entries()}>
             {(entry) => (
@@ -676,8 +704,9 @@ function History(props: { ctx: Context; model: Model }) {
             )}
           </For>
         </ol>
+        </div>
       </Show>
-    </div>
+    </Sec>
   )
 }
 

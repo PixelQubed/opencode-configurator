@@ -268,3 +268,14 @@ describe("agent rules with unsaved changes", () => {
     expect(withDraft({ list, top: [[r("nope", "x")]], own: [[]], at: 0, draftTop: [], draftOwn: [] })).toBeUndefined()
   })
 })
+
+describe("labels", () => {
+  test("generated labels keep acronyms in capitals", async () => {
+    const { humanise } = await import("../src/gui/format")
+    expect(humanise("mcp")).toBe("MCP")
+    expect(humanise("url")).toBe("URL")
+    expect(humanise("tool_output")).toBe("Tool output")
+    expect(humanise("pruneNotificationType")).toBe("Prune notification type")
+    expect(humanise("lspServers")).toBe("LSP servers")
+  })
+})
