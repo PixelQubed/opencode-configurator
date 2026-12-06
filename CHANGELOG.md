@@ -20,6 +20,18 @@
   and when each change applies (live, Desktop relaunch, service restart). Discard, Preview diff (read-only) and
   Review and save are separate actions.
 
+- Collections of named entries (agents, MCP servers, commands, providers): Duplicate (hidden credentials are not
+  copied, and the person is told); a new or duplicated entry opens; names the server knows but the file does not set
+  are one-click buttons; an agent shows what the server reports for it (mode, model, permission rule count).
+- Model catalogue: choose a model, or a model with one of its reasoning variants, as the `model` setting. The
+  server's schema has no `small_model`, so none is offered.
+- Permission rules: Allow, Ask and Deny are marked on each rule and counted above the list. Reordering stays on
+  buttons that work from the keyboard.
+- MCP servers: the type (local or remote) has its own labelled row; arguments, environment and headers fold away
+  once they have more than a few entries. A long object in an effective-value note reads "2 entries (echo, broken)".
+- Interoperability: the page's jump anchors are namespaced and looked up only inside the page, so no other plugin's
+  elements are touched. See docs/interoperability.md.
+
 ## Unreleased — M2
 
 - Model catalogue with the server's limits, prices, capabilities and variants; the same facts under the model

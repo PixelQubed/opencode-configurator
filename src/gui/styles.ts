@@ -43,8 +43,8 @@ export const styles = `
 .cfg-result-help { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: ${muted}; overflow-wrap: anywhere; }
 .cfg-result-none { padding: 10px; font-size: 13px; color: ${muted}; cursor: default; }
 .cfg-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-[data-path]:focus { outline: none; }
-[data-flash] { animation: cfg-flash 2.2s ease-out; border-radius: 6px; }
+.cfg-page [data-cfg-path]:focus { outline: none; }
+.cfg-page [data-cfg-flash] { animation: cfg-flash 2.2s ease-out; border-radius: 6px; }
 @keyframes cfg-flash { from { background: color-mix(in srgb, ${info} 24%, transparent); } to { background: transparent; } }
 
 /* Provenance inspection */
@@ -155,6 +155,11 @@ export const styles = `
 .cfg-entry-body > .cfg-effective { padding-block: 8px; }
 .cfg-add { display: flex; align-items: center; gap: 6px; }
 .cfg-add > .cfg-input { flex: 0 1 280px; }
+.cfg-model-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cfg-fold > summary { cursor: pointer; font-size: 12px; color: ${muted}; padding-block: 4px; }
+.cfg-fold > summary:focus-visible { outline: ${focus}; outline-offset: 2px; border-radius: 4px; }
+.cfg-fold[open] > summary { margin-bottom: 4px; }
+.cfg-known { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
 .cfg-item { border-radius: 8px; box-shadow: inset 0 0 0 0.5px ${border}; padding-top: 6px; min-width: 0; }
 .cfg-item-head { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; }
 .cfg-item > .cfg-bare { padding: 0 16px 8px; }
@@ -166,6 +171,15 @@ export const styles = `
 /* Permission rules */
 .cfg-rules-head, .cfg-rule { display: grid; grid-template-columns: 24px minmax(100px, 1fr) minmax(140px, 2fr) minmax(100px, 0.9fr) auto; gap: 8px; align-items: center; }
 .cfg-rules-head { font-size: 12px; color: ${muted}; }
+.cfg-rule { position: relative; }
+.cfg-rule[data-effect]::before { content: ""; position: absolute; inset-block: 2px; inset-inline-start: -10px; width: 3px; border-radius: 2px; background: ${muted}; }
+.cfg-rule[data-effect="allow"]::before { background: ${success}; }
+.cfg-rule[data-effect="ask"]::before { background: ${warn}; }
+.cfg-rule[data-effect="deny"]::before { background: ${danger}; }
+.cfg-effects { display: flex; gap: 6px; margin: 0; }
+.cfg-tag[data-effect="allow"] { color: ${success}; background: color-mix(in srgb, ${success} 13%, transparent); }
+.cfg-tag[data-effect="ask"] { color: ${warn}; background: color-mix(in srgb, ${warn} 13%, transparent); }
+.cfg-tag[data-effect="deny"] { color: ${danger}; background: color-mix(in srgb, ${danger} 13%, transparent); }
 .cfg-rule-index { text-align: end; font-variant-numeric: tabular-nums; }
 .cfg-rule-actions { display: flex; gap: 2px; }
 .cfg-rule-note { grid-column: 2 / -1; }
@@ -252,7 +266,7 @@ ${tone(".cfg-tag", "accent", accent)}
 
 @media (prefers-reduced-motion: reduce) {
   .cfg-entry > summary::before { transition: none; }
-  [data-flash] { animation: none; background: color-mix(in srgb, ${info} 14%, transparent); }
+  .cfg-page [data-cfg-flash] { animation: none; background: color-mix(in srgb, ${info} 14%, transparent); }
 }
 /* By the page's own width, not the window's: the settings sidebar takes part of the window. */
 @container cfg-page (max-width: 560px) {

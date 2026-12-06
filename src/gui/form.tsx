@@ -16,9 +16,9 @@ import { alternatives, discriminator } from "../core/schema"
 import { type Issue, type Json, type JsonObject, type JsonSchema, MASK, isSecret, validate } from "../shared/core/options"
 import { fieldKind, hiddenProperty, parseMixed, pointer, same } from "../shared/gui/option-fields"
 import type { Snapshot, McpActionResult } from "../types"
-import { type Origin, humanise, show } from "./format"
+import { type Origin, describe, humanise, show } from "./format"
 import { ModelPicker, isModelSchema } from "./models"
-import { McpControls, McpStatusTag, ModelFacts } from "./catalogue"
+import { AgentFacts, McpControls, McpStatusTag, ModelFacts } from "./catalogue"
 import { type RuleSource, RulesEditor, isRulesSchema } from "./rules"
 
 type T = (key: string, params?: Record<string, unknown>) => string
@@ -176,7 +176,7 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
     return parts.join(" ")
   }
   return (
-    <div class={props.group ? "cfg-group" : "cfg-row"} data-path={at()} data-wide={props.wide ? "" : undefined} data-changed={changed() ? "" : undefined}>
+    <div class={props.group ? "cfg-group" : "cfg-row"} data-cfg-path={at()} data-wide={props.wide ? "" : undefined} data-changed={changed() ? "" : undefined}>
       <div class={props.group ? "cfg-group-head" : "cfg-row-text"}>
         <label class="cfg-label" for={props.labelFor}>
           {label()}
@@ -252,7 +252,7 @@ export const badgeOf = (origin: Origin, schema: JsonSchema): Badge => (origin.st
 
 /** What a setting's origin means, in a sentence or two: where the value comes from, and what is assumed. */
 export function storyOf(t: T, o: Origin, schema: JsonSchema, path: readonly string[]): string {
-  const effective = o.effective === undefined ? t("state.nothing") : show(o.effective)
+  const effective = o.effective === undefined ? t("state.nothing") : describe(o.effective)
   const by = o.byNames.join(", ")
   const from = o.fromNames.join(", ")
   const parts: string[] = []
@@ -293,7 +293,7 @@ function OriginTag(props: { t: T; ui: Context["ui"]; origin: Origin; schema: Jso
 function OriginNote(props: { t: T; origin: Origin }) {
   const text = () => {
     const o = props.origin
-    const value = o.effective === undefined ? props.t("state.nothing") : show(o.effective)
+    const value = o.effective === undefined ? props.t("state.nothing") : describe(o.effective)
     const note =
       o.state === "overridden" ? props.t("state.overridden.help", { by: o.byNames.join(", "), value })
       : o.state === "inherited" ? props.t("state.inherited.help", { from: o.fromNames.join(", "), value })
@@ -381,9 +381,14 @@ function Row(props: FieldProps & { kind: Kind }) {
           />
         )
       case "list":
-        return <ListEditor ctx={props.env.ctx} id={id} label={label()} schema={props.schema.items!} value={Array.isArray(props.value) ? props.value : []} invalid={invalid()} set={(next) => set(next.length ? next : undefined)} />
+        return (
+          <Fold ctx={props.env.ctx} on={foldable()} count={Array.isArray(props.value) ? props.value.length : 0}>
+            <ListEditor ctx={props.env.ctx} id={id} label={label()} schema={props.schema.items!} value={Array.isArray(props.value) ? props.value : []} invalid={invalid()} set={(next) => set(next.length ? next : undefined)} />
+          </Fold>
+        )
       case "map":
         return (
+          <Fold ctx={props.env.ctx} on={foldable()} count={isObject(props.value) ? Object.keys(props.value).length : 0}>
           <MapEditor
             ctx={props.env.ctx}
             id={id}
@@ -393,6 +398,7 @@ function Row(props: FieldProps & { kind: Kind }) {
             invalid={invalid()}
             set={(next) => set(Object.keys(next).length ? next : undefined)}
           />
+          </Fold>
         )
       case "model":
         return <ModelPicker ctx={props.env.ctx} label={label()} value={props.value} models={props.env.snapshot()?.models ?? []} set={set} />
@@ -418,10 +424,24 @@ function Row(props: FieldProps & { kind: Kind }) {
     }
   }
 
+  /** An MCP server's arguments, environment and headers fold away when there are many, so the server's other settings stay in view. */
+  const foldable = () => !props.inList && !props.env.service && props.path[0] === "mcp" && props.path.length > 3
   const wide = () => ["list", "map", "rules", "json", "model"].includes(props.kind)
   return (
     <Show when={!props.bare} fallback={<div class="cfg-bare">{control()}</div>}>
       <Shell {...props} control={control()} wide={wide()} labelFor={["number", "integer", "string", "mixed"].includes(props.kind) ? id : undefined} />
+    </Show>
+  )
+}
+
+/** A list or map that folds away once it has more than a few entries; open by default when it has few. Only when `on`. */
+function Fold(props: { ctx: Context; on: boolean; count: number; children: JSX.Element }) {
+  return (
+    <Show when={props.on} fallback={props.children}>
+      <details class="cfg-fold" ref={(element) => { element.open = props.count <= 3 }}>
+        <summary>{props.ctx.plural("field.fold", props.count)}</summary>
+        {props.children}
+      </details>
     </Show>
   )
 }
@@ -494,11 +514,32 @@ function Collection(props: FieldProps) {
   const mcpServer = (key: string) => props.env.snapshot()?.mcp.find((server) => server.name === key)
   const missing = () => known().filter((key) => !entries().some(([existing]) => existing === key))
   const update = (key: string, next: Json | undefined) => props.onChange(withKey(props.value, key, next))
+  /** The entry just created, which opens so its settings are in front of the person who made it. */
+  const [added, setAdded] = createSignal("")
   const add = (key = name().trim()) => {
     if (!key || entries().some(([existing]) => existing === key)) return
+    setAdded(key)
     update(key, initial(item()))
     setName("")
   }
+  /** A copy under a free name. Masked secrets are not copied: the placeholder is not the secret, and saving it would write the placeholder. */
+  const duplicate = (key: string) => {
+    let copy = `${key}-copy`
+    for (let n = 2; entries().some(([existing]) => existing === copy); n++) copy = `${key}-copy-${n}`
+    let dropped = 0
+    const clean = (value: Json): Json | undefined => {
+      if (value === MASK) return (dropped++, undefined)
+      if (Array.isArray(value)) return value.map((entry) => clean(entry) ?? null)
+      if (isObject(value)) return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => { const next = clean(v); return next === undefined ? [] : [[k, next]] }))
+      return value
+    }
+    const value = isObject(props.value) ? props.value[key] : undefined
+    setAdded(copy)
+    update(copy, (value === undefined ? initial(item()) : clean(value)) ?? {})
+    if (dropped) props.env.ctx.toast.show({ title: props.env.ctx.plural("field.duplicate.secrets", dropped), variant: "default", duration: 8_000 })
+  }
+  const isAgents = () => !props.inList && !props.env.service && props.path.join(".") === "agents"
+  const agentOf = (key: string) => props.env.snapshot()?.agents.find((agent) => agent.id === key)
   const remove = (key: string) => {
     const next = withKey(props.value, key, undefined)
     props.onChange(Object.keys(next).length ? next : undefined)
@@ -523,13 +564,14 @@ function Collection(props: FieldProps) {
         {(key) => {
           const value = () => (isObject(props.value) ? props.value[key] : undefined) as Json
           return (
-          <details class="cfg-entry">
+          <details class="cfg-entry" ref={(element) => { if (added() === key) (element.open = true, setAdded("")) }}>
             <summary>
               <span class="cfg-entry-name">{key}</span>
               <span class="cfg-muted cfg-entry-summary">{summary(value())}</span>
               <Show when={isMcp()}>
                 <McpStatusTag ctx={props.env.ctx} server={mcpServer(key)} />
               </Show>
+              <ui.IconButton icon="copy" size="small" variant="ghost" label={t("field.duplicateEntry", { key })} onClick={(event) => (event.preventDefault(), duplicate(key))} />
               <ui.IconButton icon="trash" size="small" variant="ghost" label={t("field.removeEntry", { key })} onClick={(event) => (event.preventDefault(), remove(key))} />
             </summary>
             <div class="cfg-entry-body">
@@ -543,6 +585,9 @@ function Collection(props: FieldProps) {
               </Show>
               <Show when={providerOf()}>
                 <ModelFacts ctx={props.env.ctx} model={serverModel(key)} />
+              </Show>
+              <Show when={isAgents()}>
+                <AgentFacts ctx={props.env.ctx} agent={agentOf(key)} />
               </Show>
               <div class="cfg-row">
                 <div class="cfg-row-text">
@@ -576,7 +621,16 @@ function Collection(props: FieldProps) {
         </ui.Button>
       </div>
       <Show when={missing().length > 0}>
-        <p class="cfg-muted">{t("field.entries.server", { names: missing().join(", ") })}</p>
+        <div class="cfg-known" role="group" aria-label={t("field.entries.server")}>
+          <span class="cfg-muted">{t("field.entries.server")}</span>
+          <For each={missing()}>
+            {(key) => (
+              <ui.Button size="small" variant="ghost" icon="plus-small" onClick={() => add(key)}>
+                {key}
+              </ui.Button>
+            )}
+          </For>
+        </div>
       </Show>
     </div>
   )
@@ -687,9 +741,18 @@ function Union(props: FieldProps) {
     props.onChange(initial(chosen))
   }
   const hide = () => (tagged() ? new Set([tagged()!.key]) : undefined)
+  const select = () => <ui.Select label={`${label()}: ${t("field.variant")}`} value={index() >= 0 ? String(index()) : undefined} placeholder={t("field.unset")} options={choices()} onChange={choose} />
   const control = (
     <div class="cfg-union">
-      <ui.Select label={`${label()}: ${t("field.variant")}`} value={index() >= 0 ? String(index()) : undefined} placeholder={t("field.unset")} options={choices()} onChange={choose} />
+      {/* Inside an entry the choice has no row of its own: give it one, named by the setting that tells the forms apart. */}
+      <Show when={props.bare && tagged()} fallback={select()}>
+        <div class="cfg-row">
+          <div class="cfg-row-text">
+            <span class="cfg-label">{humanise(tagged()!.key)}</span>
+          </div>
+          <div class="cfg-row-control">{select()}</div>
+        </div>
+      </Show>
       <Show when={index() >= 0 ? options()[index()] : undefined} keyed>
         {(chosen) => <Field env={props.env} schema={chosen} path={props.path} name={props.name} label={label()} value={props.value} inList={props.inList} bare hide={hide()} onChange={(next) => props.onChange(next ?? initial(chosen))} />}
       </Show>

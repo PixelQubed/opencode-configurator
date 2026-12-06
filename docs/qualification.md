@@ -173,3 +173,35 @@ servers, the 2.4.5 schema), the installed Desktop's own stylesheets, and simple 
 
 **Not yet checked.** The page in the real Desktop with its own components (select, switch and button sizes come from
 the app and may differ from the stand-ins), keyboard focus order on the new tab strip, and the sticky save bar.
+
+## UX refinement
+
+Owner request: make editing `opencode.jsonc` by hand feel like the less convenient alternative. Built in six
+milestones, each tested, recorded in the changelog and committed (toolbar and search; provenance; pending-changes bar;
+editors; interoperability).
+
+**Verification boundary.** Everything below was checked in the headless harness (`.qualification/ui/`, not tracked):
+the real page, styles and copy, a snapshot recorded from the isolated headless server (port 28990), the installed
+Desktop's own stylesheets, and stand-ins for the app's components (button, select, switch, tooltip, menu, dialog)
+rendered in the built-in browser pane. **No part of this has been checked in the real Desktop.** The screen was not
+used, as the owner asked for background work; the native Desktop check remains outstanding for the previous passes
+too (the app's own select, switch and button sizes; focus order; the sticky bar; the real Menu, Tooltip and Dialog).
+
+| Check | Result |
+| --- | --- |
+| Typecheck, tests, build | Passed; 48 tests (new: setting search, merge trace, changed settings); bundle 191 kB (55 kB gzip) |
+| Search "compaction", "default agent", "token" | Results ranked by name, key, then description; choosing one switches to its tab, opens what holds it, scrolls, focuses and flashes it; Escape clears |
+| Search "small model" | No result, correctly: the 2.4.5 schema has no `small_model` |
+| Toolbar | Scope, file by name; path in the tooltip; Copy path and Show in folder reached the stand-in host calls with the right path and a toast |
+| Provenance | Default vs Not configured follows whether the schema states a default; an inherited setting opens an inspection listing both files, the rule, and Edit this file, which switched the file and focused the setting |
+| Inspection honesty | The value in effect is labelled as computed by the server's rule and not read back from the server (the server reports no combined value); unconfirmed rules are marked assumed |
+| Pending bar | Count, scope and file; an overridden change (default agent edited in `opencode.json` while `opencode.jsonc` sets it) reported as not taking effect; one error and one warning with Show buttons that jump to the setting; the live note; Preview diff opens read-only |
+| Editors | Duplicate opens the copy; a built-in agent is customised with one click and shows what the server reports; a variant chosen in the catalogue became the `model` setting |
+| Width 440 px | The toolbar wraps, the pending bar stays on one row, and no element overflows |
+| Themes | Search results and tags checked in the light theme; dark throughout |
+| Reduced motion | The flash and the disclosure arrow have static fallbacks under `prefers-reduced-motion` (by stylesheet; not exercised) |
+
+**Findings.** The server's schema has no `small_model`. The server reports no combined (effective) configuration, so
+the value in effect is always computed. A harness stand-in `<select>` showed its first option when its value was
+unset; that is the stand-in, not the page.
+

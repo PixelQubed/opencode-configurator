@@ -5,8 +5,9 @@
  */
 import { For, Show, createMemo, createSignal } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
-import type { AvailableModel } from "../core/models"
-import type { McpActionResult, McpView } from "../types"
+import { type AvailableModel, formatModel, parseModel } from "../core/models"
+import type { Json } from "../shared/core/options"
+import type { AgentView, McpActionResult, McpView } from "../types"
 
 type T = (key: string, params?: Record<string, unknown>) => string
 
@@ -59,6 +60,26 @@ export function ModelFacts(props: { ctx: Context; model: AvailableModel | undefi
   )
 }
 
+/** What the server reports for an agent: observed, not computed from the files. */
+export function AgentFacts(props: { ctx: Context; agent: AgentView | undefined }) {
+  const t = props.ctx.t as T
+  const facts = (agent: AgentView) =>
+    [
+      t("agent.fact.mode", { mode: agent.mode }),
+      agent.model ? t("agent.fact.model", { model: `${agent.model.providerID}/${agent.model.id}${agent.model.variant ? `#${agent.model.variant}` : ""}` }) : "",
+      props.ctx.plural("agent.fact.rules", agent.permissions.length),
+      agent.hidden ? t("agent.fact.hidden") : "",
+      agent.description,
+    ].filter(Boolean)
+  return (
+    <span class="cfg-help cfg-facts">
+      <Show when={props.agent} fallback={t("agent.unknown")}>
+        {(agent) => t("agent.server", { facts: facts(agent()).join(" · ") })}
+      </Show>
+    </span>
+  )
+}
+
 function StatusTag(props: { ctx: Context; model: AvailableModel }) {
   const t = props.ctx.t as T
   const status = () => props.model.info?.status
@@ -74,9 +95,24 @@ function StatusTag(props: { ctx: Context; model: AvailableModel }) {
   )
 }
 
-/** Every model the server can use here, by provider, with what it says about each. Read-only. */
-export function ModelCatalogue(props: { ctx: Context; models: readonly AvailableModel[] }) {
+/**
+ * Every model the server can use here, by provider, with what it says about each. The facts are read-only; where the
+ * page can edit the file, a model (and each of its reasoning variants) can be chosen as the `model` setting.
+ */
+export function ModelCatalogue(props: {
+  ctx: Context
+  models: readonly AvailableModel[]
+  /** The `model` setting in the edited file. */
+  current?: Json
+  /** Sets the `model` setting; absent where nothing can be edited. */
+  choose?: (value: Json) => void
+}) {
+  const ui = props.ctx.ui
   const t = props.ctx.t as T
+  const ref = () => parseModel(props.current)
+  const pick = (model: AvailableModel, variant?: string) => props.choose?.(formatModel({ providerID: model.providerID, model: model.modelID, ...(variant ? { variant } : {}), form: ref()?.form ?? "string" }))
+  const chosen = (model: AvailableModel) => ref()?.providerID === model.providerID && ref()?.model === model.modelID
+  const variant = (model: AvailableModel) => (chosen(model) ? ref()?.variant : undefined)
   const [filter, setFilter] = createSignal("")
   const groups = createMemo(() => {
     const words = filter().trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -101,7 +137,24 @@ export function ModelCatalogue(props: { ctx: Context; models: readonly Available
                   {(model) => (
                     <li>
                       <span class="cfg-entry-name">{model.name}</span> <span class="cfg-mono cfg-muted">{model.providerID}/{model.modelID}</span> <StatusTag ctx={props.ctx} model={model} />
+                      <Show when={chosen(model)}>
+                        <span class="cfg-tag" data-tone="info">{t("catalogue.current")}</span>
+                      </Show>
                       <span class="cfg-help cfg-facts">{modelFacts(props.ctx, model).join(" · ")}</span>
+                      <Show when={props.choose}>
+                        <span class="cfg-model-actions" role="group" aria-label={t("catalogue.use.group", { model: model.name })}>
+                          <ui.Button size="small" variant="ghost" disabled={chosen(model) && !variant(model)} onClick={() => pick(model)}>
+                            {t("catalogue.use")}
+                          </ui.Button>
+                          <For each={model.variants}>
+                            {(name) => (
+                              <ui.Button size="small" variant="ghost" disabled={variant(model) === name} onClick={() => pick(model, name)}>
+                                {t("catalogue.use.variant", { variant: name })}
+                              </ui.Button>
+                            )}
+                          </For>
+                        </span>
+                      </Show>
                     </li>
                   )}
                 </For>

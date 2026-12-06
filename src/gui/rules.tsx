@@ -73,6 +73,17 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
   return (
     <div class="cfg-rules">
       <p class="cfg-help">{t("rules.intro")}</p>
+      <Show when={props.value.length > 0}>
+        <p class="cfg-effects" aria-label={t("rules.counts")}>
+          <For each={["allow", "ask", "deny"] as const}>
+            {(effect) => (
+              <span class="cfg-tag" data-effect={effect}>
+                {t(`effect.${effect}`)} {props.value.filter((rule) => isRule(rule) && (rule as unknown as PermissionRule).effect === effect).length}
+              </span>
+            )}
+          </For>
+        </p>
+      </Show>
       <Show when={props.value.length > 0} fallback={<p class="cfg-muted">{t("rules.empty")}</p>}>
         <div class="cfg-rules-head" aria-hidden="true">
           <span>#</span>
@@ -85,7 +96,7 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
       {/* By position: editing a rule keeps its row, so focus stays where it was. */}
       <Index each={props.value}>
         {(rule, index) => (
-          <div class="cfg-rule" data-finding={findings().has(index) ? "" : undefined}>
+          <div class="cfg-rule" data-effect={isRule(rule()) ? (rule() as unknown as PermissionRule).effect : undefined} data-finding={findings().has(index) ? "" : undefined}>
             <span class="cfg-muted cfg-rule-index">{index + 1}</span>
             <Show
               when={isRule(rule()) ? (rule() as unknown as PermissionRule) : undefined}

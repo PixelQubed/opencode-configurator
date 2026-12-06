@@ -55,10 +55,10 @@ const placeOf = (key: string) => PLACE.get(key) ?? { tab: "general" as Section, 
 function reveal(path: readonly string[]) {
   let frames = 0
   const find = () => {
-    const anchors = [...document.querySelectorAll<HTMLElement>("[data-path]")]
+    const anchors = [...document.querySelectorAll<HTMLElement>(".cfg-page [data-cfg-path]")]
     for (let length = path.length; length > 0; length--) {
       const wanted = pointer(path.slice(0, length))
-      const found = anchors.find((element) => element.dataset.path === wanted)
+      const found = anchors.find((element) => element.dataset.cfgPath === wanted)
       if (found) return found
     }
     return undefined
@@ -74,8 +74,8 @@ function reveal(path: readonly string[]) {
     target.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
     target.tabIndex = -1
     target.focus({ preventScroll: true })
-    target.setAttribute("data-flash", "")
-    setTimeout(() => target.removeAttribute("data-flash"), 2200)
+    target.setAttribute("data-cfg-flash", "")
+    setTimeout(() => target.removeAttribute("data-cfg-flash"), 2200)
   }
   requestAnimationFrame(attempt)
 }
@@ -247,7 +247,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
                               </Sec>
                             ))}
                             <Sec title={t("catalogue.title")} description={t("catalogue.intro")}>
-                              <ModelCatalogue ctx={ctx} models={current().models} />
+                              <ModelCatalogue ctx={ctx} models={current().models} current={target() ? draft().model : undefined} choose={target() && !target()!.parseError ? (value) => set("model", value) : undefined} />
                             </Sec>
                           </>
                         )
@@ -340,7 +340,7 @@ function Unknown(props: { ctx: Context; env: FormEnv; keys: readonly string[]; v
       <div class="cfg-card">
         <For each={props.keys}>
           {(key) => (
-            <div class="cfg-row" data-wide="" data-path={pointer([key])}>
+            <div class="cfg-row" data-wide="" data-cfg-path={pointer([key])}>
               <div class="cfg-row-text">
                 <span class="cfg-label cfg-mono">{key}</span>
                 <span class="cfg-issue" data-tone="warn">{t("field.unknown")}</span>

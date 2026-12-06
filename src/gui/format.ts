@@ -22,6 +22,19 @@ export function show(value: Json | undefined, limit = 80): string {
   return text.length > limit ? `${text.slice(0, limit - 1)}…` : text
 }
 
+/**
+ * A value in effect as short text for a note: small values as they are, a long object or list by how many entries it
+ * has and what they are called, not as a truncated blob of JSON.
+ */
+export function describe(value: Json | undefined): string {
+  if (value === undefined) return ""
+  const whole = typeof value === "string" ? value : JSON.stringify(value)
+  if (whole.length <= 60 || typeof value !== "object" || value === null) return show(value)
+  if (Array.isArray(value)) return `${value.length} items`
+  const keys = Object.keys(value)
+  return `${keys.length} ${keys.length === 1 ? "entry" : "entries"} (${keys.slice(0, 4).join(", ")}${keys.length > 4 ? ", …" : ""})`
+}
+
 const tail = (path: string, parts: number) => path.split(/[\\/]/).slice(-parts).join("/")
 
 /** A layer's short name: its kind, then the file's own name (with `.opencode/` when it is in that folder). */

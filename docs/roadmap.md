@@ -27,6 +27,7 @@ owner's decision.
 | MCP status and test connection | Status of each server from `GET /api/mcp`; Connect, Reconnect and Disconnect through the server's own MCP endpoints, which change the running server only |
 | Comments with removed items; item-by-item reordering | Comment lines directly above a removed item go with it; reordering moves whole items with their comments |
 | Merge rules still unverified | Verified from the 2.4.5 bundle for every setting the server combines; `share`, `username`, `enterprise`, `update` and `lsp` stay marked unverified because clients read them, not the server's configuration code |
+| UX refinement (owner request) | Compact toolbar and search; provenance states and inspection; pending-changes bar; duplicate, catalogue selection, rule effects, MCP folds. Checked in the headless harness only; the Desktop check is pending |
 | UI pass (owner request) | Native settings look: eight tabs (General, Models, Agents, Permissions, Extensions, Files, Diagnostics, History) with headed sections, native list, row and input metrics; nested rows no longer stretched. Checked in a headless harness; the Desktop check is pending |
 
 ## M3 — Wider configuration
