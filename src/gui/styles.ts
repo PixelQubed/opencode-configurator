@@ -109,10 +109,15 @@ export const styles = `
 .cfg-row[data-changed] > .cfg-row-text > .cfg-label::after, .cfg-group[data-changed] > .cfg-group-head > .cfg-label::after {
   content: ""; width: 6px; height: 6px; border-radius: 999px; background: ${info};
 }
-.cfg-group { display: flex; flex-direction: column; min-width: 0; padding-top: 16px; }
-.cfg-group-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; }
-.cfg-group-body { margin-left: 2px; padding-left: 14px; border-left: 1px solid ${borderMuted}; }
-.cfg-group-body > .cfg-rows > * { border-top: 0.5px solid ${border}; }
+/* An object with its own settings is a closed box: heading, a rule, then its rows. Boxes inside boxes step up a layer. */
+.cfg-group { display: flex; flex-direction: column; min-width: 0; margin-block: 12px; padding-inline: 16px; border-radius: 8px; background: ${layer2}; box-shadow: inset 0 0 0 1px ${border}; }
+.cfg-group .cfg-group { background: ${layer3}; }
+.cfg-group-head { display: flex; flex-direction: column; gap: 4px; padding-block: 14px; }
+.cfg-group-body { min-width: 0; border-top: 0.5px solid ${border}; padding-bottom: 4px; }
+.cfg-group-body > .cfg-rows > .cfg-row:first-child { border-top: 0; }
+.cfg-rows > .cfg-group, .cfg-rows > .cfg-group + * { border-top: 0; }
+.cfg-rows > .cfg-group:first-child { margin-top: 0; }
+.cfg-rows > .cfg-group:last-child { margin-bottom: 0; }
 .cfg-label { font-size: 13px; font-weight: 530; line-height: 16px; letter-spacing: -0.04px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--v2-text-text-base); }
 .cfg-heading { margin: 0; font-size: 13px; font-weight: 530; line-height: 16px; color: var(--v2-text-text-base); }
 .cfg-help { font-size: 13px; font-weight: 440; color: ${muted}; line-height: 20px; overflow-wrap: anywhere; margin: 0; }

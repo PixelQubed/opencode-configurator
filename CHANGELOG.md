@@ -2,6 +2,8 @@
 
 ## Unreleased — UX refinement
 
+- Objects with their own settings (Compaction, Keep, Tool output and the like) are closed, rounded boxes, each
+  layer a step lighter than the one around it, instead of a left rule and loose lines.
 - Compact toolbar: scope, the file being edited by name (full path in a tooltip; copy path, show in folder and open
   file from a menu where the host supports them) and a search box.
 - Search across every tab by readable name, raw key or the schema's description; choosing a result opens its tab
