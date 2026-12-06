@@ -2,8 +2,8 @@
   "repository": "https://github.com/PixelQubed/opencode-extension-manager",
   "commit": "c76a267924aa425686b17c032236ac25a180d603",
   "files": {
-    "core/jsonc-edit.ts": "a58e8a35d59bb5439caf2365f351d8ac8016f958d562c28aab1838315dcdcc16",
-    "core/options.ts": "44aee3d4608cbd99bf4242e4eb047a2a8723d328c2be1dc95cab0346c483b0c8",
-    "gui/option-fields.ts": "f27dc4a5b1becbd2c7e52e5de69f2f00b23bf6cec3675b1c2ab4c1e3055f3e69"
+    "core/jsonc-edit.ts": "1f775eac4e48b7449a5968d12305c5942f35d1016bc069c729d409f5c12cae15",
+    "core/options.ts": "42065caef5b15d0d5189180e442185187e8b4d3b690041f65b9cc35e8708c71e",
+    "gui/option-fields.ts": "59418a81f66b9a6535ec92e70c4a80e6254581e913e406273e3b3c7511cffb0c"
   }
 }

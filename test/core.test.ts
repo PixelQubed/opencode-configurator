@@ -23,7 +23,9 @@ describe("shared modules", () => {
   test("are unchanged copies of the recorded Extension Manager files", () => {
     const manifest = JSON.parse(readFileSync(join(import.meta.dir, "..", "src", "shared", "SOURCE.json"), "utf8")) as { files: Record<string, string> }
     for (const [file, hash] of Object.entries(manifest.files)) {
-      const actual = createHash("sha256").update(readFileSync(join(import.meta.dir, "..", "src", "shared", file))).digest("hex")
+      // LF line endings, as committed: a Windows checkout may hold CRLF, and the recorded hash must hold on both.
+      const text = readFileSync(join(import.meta.dir, "..", "src", "shared", file), "utf8").replace(/\r\n/g, "\n")
+      const actual = createHash("sha256").update(text).digest("hex")
       expect({ file, hash: actual }).toEqual({ file, hash })
     }
   })

@@ -31,7 +31,8 @@ for (const file of FILES) {
   const to = join(root, "src", "shared", file)
   mkdirSync(dirname(to), { recursive: true })
   copyFileSync(from, to)
-  files[file] = createHash("sha256").update(readFileSync(to)).digest("hex")
+  // Hashed with LF line endings, as committed, so a Windows checkout (CRLF) and a Linux one agree.
+  files[file] = createHash("sha256").update(readFileSync(to, "utf8").replace(/\r\n/g, "\n")).digest("hex")
 }
 const manifest = { repository: "https://github.com/PixelQubed/opencode-extension-manager", commit, files }
 writeFileSync(join(root, "src", "shared", "SOURCE.json"), JSON.stringify(manifest, null, 2) + "\n")
