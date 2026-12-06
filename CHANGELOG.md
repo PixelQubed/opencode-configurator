@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — UX refinement
+
+- Compact toolbar: scope, the file being edited by name (full path in a tooltip; copy path, show in folder and open
+  file from a menu where the host supports them) and a search box.
+- Search across every tab by readable name, raw key or the schema's description; choosing a result opens its tab
+  and group, scrolls to the setting, focuses it and briefly highlights it (a static highlight under reduced
+  motion). Only what the server's schema states is searched.
+
 ## Unreleased — M2
 
 - Model catalogue with the server's limits, prices, capabilities and variants; the same facts under the model

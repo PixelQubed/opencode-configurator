@@ -24,6 +24,29 @@ export const styles = `
 .cfg-body { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .cfg-section { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
 
+/* Toolbar and search */
+.cfg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-width: 0; }
+.cfg-tb-group { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cfg-tb-label { font-size: 12px; line-height: 16px; color: ${muted}; }
+.cfg-tip { display: flex; flex-direction: column; gap: 2px; max-width: 420px; overflow-wrap: anywhere; }
+.cfg-search-box { position: relative; flex: 1 1 220px; min-width: 160px; max-width: 380px; margin-inline-start: auto; }
+.cfg-results {
+  position: absolute; z-index: 20; inset-inline: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 380px; overflow: auto;
+  border-radius: 8px; background-color: var(--v2-background-bg-base, Canvas); background-image: linear-gradient(${layer2}, ${layer2});
+  box-shadow: var(--v2-elevation-raised, 0 8px 24px rgba(0, 0, 0, 0.25)), inset 0 0 0 0.5px ${borderMuted};
+}
+.cfg-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.cfg-results li[data-active] { background: ${layer3}; }
+.cfg-result-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+.cfg-result-title { font-size: 13px; font-weight: 530; line-height: 18px; }
+.cfg-result-where { font-size: 12px; line-height: 18px; color: ${muted}; text-align: end; max-width: 11em; overflow-wrap: anywhere; }
+.cfg-result-help { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: ${muted}; overflow-wrap: anywhere; }
+.cfg-result-none { padding: 10px; font-size: 13px; color: ${muted}; cursor: default; }
+.cfg-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+[data-path]:focus { outline: none; }
+[data-flash] { animation: cfg-flash 2.2s ease-out; border-radius: 6px; }
+@keyframes cfg-flash { from { background: color-mix(in srgb, ${info} 24%, transparent); } to { background: transparent; } }
+
 /* Sections: a heading over a list, as the native pages */
 .cfg-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cfg-sec-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -198,6 +221,10 @@ ${tone(".cfg-tag", "accent", accent)}
 .cfg-diagnostics > li { display: flex; align-items: flex-start; gap: 12px; padding-block: 16px; min-width: 0; }
 .cfg-changes { margin: 0; padding: 0 0 0 14px; font-size: 12px; }
 
+@media (prefers-reduced-motion: reduce) {
+  .cfg-entry > summary::before { transition: none; }
+  [data-flash] { animation: none; background: color-mix(in srgb, ${info} 14%, transparent); }
+}
 /* By the page's own width, not the window's: the settings sidebar takes part of the window. */
 @container cfg-page (max-width: 560px) {
   .cfg-rules-head { display: none; }

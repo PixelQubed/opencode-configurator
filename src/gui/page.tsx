@@ -9,8 +9,11 @@ import { type PlacedRule, rulesOf, withDraft } from "../core/permissions"
 import { SERVICE_SCHEMA } from "../core/service"
 import { type Issue, type Json, type JsonObject, validate } from "../shared/core/options"
 import type { Diagnostic, HistoryEntry, Preview, Snapshot } from "../types"
+import { buildIndex } from "../core/search"
 import { Field, type FormEnv, JsonField, Sec, SectionFields } from "./form"
-import { layerName, layerValues, originOf, show } from "./format"
+import { humanise, layerName, layerValues, originOf, show } from "./format"
+import { Toolbar } from "./toolbar"
+import { pointer } from "../shared/gui/option-fields"
 import type { Model, Target } from "./model"
 import { EffectiveRules, RuleTester, ruleSources } from "./rules"
 import { ModelCatalogue } from "./catalogue"
@@ -33,6 +36,46 @@ export const SECTIONS = {
 /** The page's tabs. Each groups several of the sections above under headings, as the native settings pages do. */
 type Section = "general" | "models" | "agents" | "permissions" | "extensions" | "files" | "diagnostics" | "history"
 const NAMED = new Set<string>(Object.values(SECTIONS).flat())
+
+/** The tab each group of settings is on. */
+const TAB: Record<keyof typeof SECTIONS, Section> = {
+  general: "general", context: "general", server: "general", experimental: "general",
+  models: "models", agents: "agents", permissions: "permissions", mcp: "extensions", skills: "extensions",
+}
+const PLACE = new Map<string, { tab: Section; group: string }>(
+  (Object.entries(SECTIONS) as [keyof typeof SECTIONS, readonly string[]][]).flatMap(([group, keys]) => keys.map((key) => [key, { tab: TAB[group], group }] as const)),
+)
+/** Where a top-level setting is shown; settings no group names are under General › Other settings. */
+const placeOf = (key: string) => PLACE.get(key) ?? { tab: "general" as Section, group: "other" }
+
+/** Opens the tab, then scrolls to the setting (or the nearest one above it the form shows), opening what holds it. */
+function reveal(path: readonly string[]) {
+  let frames = 0
+  const find = () => {
+    const anchors = [...document.querySelectorAll<HTMLElement>("[data-path]")]
+    for (let length = path.length; length > 0; length--) {
+      const wanted = pointer(path.slice(0, length))
+      const found = anchors.find((element) => element.dataset.path === wanted)
+      if (found) return found
+    }
+    return undefined
+  }
+  const attempt = () => {
+    const target = find()
+    if (!target) {
+      if (++frames < 12) requestAnimationFrame(attempt)
+      return
+    }
+    for (let parent = target.parentElement; parent; parent = parent.parentElement) if (parent instanceof HTMLDetailsElement) parent.open = true
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    target.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
+    target.tabIndex = -1
+    target.focus({ preventScroll: true })
+    target.setAttribute("data-flash", "")
+    setTimeout(() => target.removeAttribute("data-flash"), 2200)
+  }
+  requestAnimationFrame(attempt)
+}
 
 export function ConfigurationPage(props: { ctx: Context; model: Model; target?: string }) {
   const { ctx, model } = props
@@ -82,6 +125,21 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
   const other = createMemo(() => Object.keys(root()?.properties ?? {}).filter((key) => !key.startsWith("$") && !NAMED.has(key)))
   const unknown = createMemo(() => Object.keys(draft()).filter((key) => !key.startsWith("$") && root() && !root()!.properties?.[key]))
   const errors = () => (snapshot()?.diagnostics ?? []).filter((item) => item.severity !== "info").length
+  /** Every setting the schema describes, and any key in the file the schema does not know. */
+  const entries = createMemo(() => {
+    const schema = root()
+    if (!schema) return []
+    const known = buildIndex(schema, (key) => humanise(key))
+    return [...known, ...unknown().map((key) => ({ path: [key], title: key, key, description: "" }))]
+  })
+  const where = (path: readonly string[]) => {
+    const place = placeOf(path[0]!)
+    return `${t(`section.${place.tab}`)} · ${t(`group.${place.group}`)}`
+  }
+  const jump = (path: readonly string[]) => {
+    setSection(placeOf(path[0]!).tab)
+    reveal(path)
+  }
 
   const tabs = (): { value: Section; label: string; count?: number }[] => [
     { value: "general", label: t("section.general") },
@@ -132,7 +190,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
               <Show when={current().schema?.unresolved.length}>
                 <p class="cfg-banner" data-tone="warn">{t("schema.partial", { shapes: current().schema!.unresolved.join(", ") })}</p>
               </Show>
-              <Scope ctx={ctx} model={model} snapshot={current()} />
+              <Toolbar ctx={ctx} model={model} snapshot={current()} entries={entries()} where={where} jump={jump} />
               <div class="cfg-body">
                 <Tabs ctx={ctx} value={section()} items={tabs()} change={setSection} errors={errors()} />
                 <div class="cfg-section" role="tabpanel" aria-label={tabs().find((tab) => tab.value === section())?.label}>
@@ -219,55 +277,6 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
   )
 }
 
-/** The global scope's option value: the model calls it "", which the Select shows as nothing chosen. */
-const GLOBAL = "@global"
-
-/** The scope and the file to edit in it. */
-function Scope(props: { ctx: Context; model: Model; snapshot: Snapshot }) {
-  const ui = props.ctx.ui
-  const t = props.ctx.t as T
-  const scopes = () => [
-    { value: GLOBAL, label: t("scope.global") },
-    ...props.snapshot.projects.map((project) => ({ value: project.directory, label: t("scope.project", { name: project.directory }) })),
-  ]
-  const files = () =>
-    props.model.editable().map((layer) => {
-      const notes = [!layer.exists ? t("file.new") : "", layer.exists && !layer.read ? t("file.notRead") : ""].filter(Boolean)
-      return { value: layer.id, label: `${layerName(t, layer)}${notes.length ? ` (${notes.join(", ")})` : ""}` }
-    })
-  const current = () => props.model.layer()
-  return (
-    <div class="cfg-card cfg-scope">
-      <div class="cfg-row">
-        <div class="cfg-row-text">
-          <span class="cfg-label">{t("scope.label")}</span>
-          <span class="cfg-help">{t("scope.help")}</span>
-        </div>
-        <div class="cfg-row-control">
-          <ui.Select label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
-        </div>
-      </div>
-      <div class="cfg-row">
-        <div class="cfg-row-text">
-          <span class="cfg-label">
-            {t("file.label")}
-            <Show when={current()?.secrets}>
-              {(count) => <span class="cfg-tag" data-tone="info">{props.ctx.plural("file.secrets", count())}</span>}
-            </Show>
-          </span>
-          <Show when={current()}>{(layer) => <span class="cfg-meta cfg-mono">{layer().path}</span>}</Show>
-          <Show when={props.snapshot.server.version}>
-            <span class="cfg-meta">{t("server.version", { version: props.snapshot.server.version })}</span>
-          </Show>
-        </div>
-        <div class="cfg-row-control">
-          <ui.Select label={t("file.label")} value={current()?.id} options={files()} onChange={(next) => props.model.choose(next)} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /** Pill tabs, as the native settings tabs; arrow keys move between them. */
 function Tabs(props: { ctx: Context; value: Section; items: readonly { value: Section; label: string; count?: number }[]; change: (value: Section) => void; errors: number }) {
   const t = props.ctx.t as T
@@ -309,7 +318,7 @@ function Unknown(props: { ctx: Context; env: FormEnv; keys: readonly string[]; v
       <div class="cfg-card">
         <For each={props.keys}>
           {(key) => (
-            <div class="cfg-row" data-wide="">
+            <div class="cfg-row" data-wide="" data-path={pointer([key])}>
               <div class="cfg-row-text">
                 <span class="cfg-label cfg-mono">{key}</span>
                 <span class="cfg-issue" data-tone="warn">{t("field.unknown")}</span>

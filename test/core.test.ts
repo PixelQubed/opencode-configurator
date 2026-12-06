@@ -12,6 +12,7 @@ import { record, rollbackPlan, sensitive } from "../src/core/history"
 import { maskDocument } from "../src/core/secrets"
 import { SERVICE_SCHEMA } from "../src/core/service"
 import { appliesFor } from "../src/core/applies"
+import { buildIndex, search } from "../src/core/search"
 import { applyMinimal, listSteps } from "../src/core/list-edit"
 import { parseJsonc } from "../src/shared/core/jsonc-edit"
 
@@ -277,5 +278,45 @@ describe("labels", () => {
     expect(humanise("tool_output")).toBe("Tool output")
     expect(humanise("pruneNotificationType")).toBe("Prune notification type")
     expect(humanise("lspServers")).toBe("LSP servers")
+  })
+})
+
+describe("setting search", () => {
+  const schema = {
+    type: "object",
+    properties: {
+      $schema: { type: "string" },
+      share: { type: "string", description: "Control sharing behaviour between sessions" },
+      compaction: {
+        type: "object",
+        description: "Conversation compaction",
+        properties: {
+          auto: { type: "boolean", description: "Compact automatically when the context is nearly full" },
+          keep: { type: "object", properties: { tokens: { type: "integer", description: "Tokens kept after compaction" } } },
+        },
+      },
+      agents: { type: "object", additionalProperties: { type: "object", properties: { prompt: { type: "string" } } } },
+      mcp: {
+        anyOf: [
+          { type: "object", properties: { timeout: { type: "integer", description: "Request timeout" } } },
+          { type: "null" },
+        ],
+      },
+    },
+  } as never
+  const index = buildIndex(schema, (key) => key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " "))
+  test("indexes named settings, nested ones and union forms, but not the entries of a named map", () => {
+    expect(index.map((entry) => entry.key)).toEqual(["share", "compaction", "compaction.auto", "compaction.keep", "compaction.keep.tokens", "agents", "mcp", "mcp.timeout"])
+  })
+  test("finds by name, raw key and description; names rank first", () => {
+    expect(search(index, "tokens")[0]!.key).toBe("compaction.keep.tokens")
+    expect(search(index, "compaction.keep")[0]!.key).toBe("compaction.keep")
+    expect(search(index, "nearly full").map((entry) => entry.key)).toEqual(["compaction.auto"])
+    expect(search(index, "timeout")[0]!.key).toBe("mcp.timeout")
+    expect(search(index, "compaction").map((entry) => entry.key)[0]).toBe("compaction")
+  })
+  test("every word must match, and an empty query finds nothing", () => {
+    expect(search(index, "tokens sharing")).toEqual([])
+    expect(search(index, "  ")).toEqual([])
   })
 })

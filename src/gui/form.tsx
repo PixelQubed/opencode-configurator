@@ -174,7 +174,7 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
     return parts.join(" ")
   }
   return (
-    <div class={props.group ? "cfg-group" : "cfg-row"} data-wide={props.wide ? "" : undefined} data-changed={changed() ? "" : undefined}>
+    <div class={props.group ? "cfg-group" : "cfg-row"} data-path={at()} data-wide={props.wide ? "" : undefined} data-changed={changed() ? "" : undefined}>
       <div class={props.group ? "cfg-group-head" : "cfg-row-text"}>
         <label class="cfg-label" for={props.labelFor}>
           {label()}
