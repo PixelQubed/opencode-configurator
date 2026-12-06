@@ -199,3 +199,29 @@ export function provenance(values: readonly (Json | undefined)[], at: number, pa
   else state = "default"
   return { state, from, by, unit: unit.path, rule: unit.rule, effective }
 }
+
+/** What one document contributes to a setting. */
+export interface Contribution {
+  /** The document's index, in reading order. */
+  readonly index: number
+  /** The value at the setting's path in that document (undefined when it has none, or when a whole-replaced unit around it has no such field). */
+  readonly value: Json | undefined
+  /**
+   * `wins`: this document's value is the one in effect. `replaced`: it sets the setting but a later document replaces it.
+   * `adds`: it adds to a list, or to an object combined field by field. `unset`: it does not set it.
+   */
+  readonly role: "wins" | "replaced" | "adds" | "unset"
+}
+
+/** The documents in precedence order (lowest first) with what each contributes to the setting at `path`. */
+export function trace(values: readonly (Json | undefined)[], path: readonly string[], root: Rule = ROOT_RULE): Contribution[] {
+  const unit = unitOf(path, root)
+  const together = unit.rule.kind !== "last"
+  const sets = values.map((value) => valueAt(value, together ? path : unit.path) !== undefined)
+  const winner = sets.lastIndexOf(true)
+  return values.map((value, index) => ({
+    index,
+    value: valueAt(value, path),
+    role: !sets[index] ? "unset" : together ? "adds" : index === winner ? "wins" : "replaced",
+  }))
+}

@@ -36,6 +36,8 @@ export interface FormEnv {
   readonly service: boolean
   /** Every file's rules at a path in reading order, with `list` as this file's; for marking rules that never apply. */
   readonly rulesContext?: (path: readonly string[], list: readonly Json[]) => { readonly list: readonly RuleSource[] } | undefined
+  /** Opens where a setting's value comes from: every file's part in it and why the value in effect is in effect. */
+  readonly inspect?: (path: readonly string[], schema: JsonSchema, label: string) => void
   /** Connects or disconnects a saved MCP server (configuration pages only). */
   readonly mcpAction?: (name: string, action: "connect" | "disconnect") => Promise<McpActionResult>
 }
@@ -181,7 +183,12 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
           <Show when={props.required}>
             <span class="cfg-tag" data-tone="warn">{t("field.required")}</span>
           </Show>
-          <Show when={origin()}>{(found) => <OriginTag t={t} ui={ui} origin={found()} schema={props.schema} path={props.path} />}</Show>
+          <Show when={origin()}>{(found) => <OriginTag t={t} ui={ui} origin={found()} schema={props.schema} path={props.path} onInspect={props.env.inspect ? () => props.env.inspect!(props.path, props.schema, label()) : undefined} />}</Show>
+          <Show when={changed()}>
+            <ui.Tooltip value={t("state.modified.help")}>
+              <span class="cfg-tag" data-tone="accent" tabIndex={0} aria-label={t("state.modified.help")}>{t("state.modified")}</span>
+            </ui.Tooltip>
+          </Show>
         </label>
         <Show when={help()}>
           <span class="cfg-help">{help()}</span>
@@ -239,31 +246,45 @@ const valueIn = (root: Json | undefined, path: readonly string[]): Json | undefi
   return current
 }
 
-/** Default, set here, inherited, overridden, adds, set later: a tag with the whole story in its tooltip. */
-function OriginTag(props: { t: T; ui: Context["ui"]; origin: Origin; schema: JsonSchema; path: readonly string[] }) {
-  const tone = () => ({ default: undefined, configured: "info", overridden: "warn", inherited: "accent", adds: "info", elsewhere: "warn" } as const)[props.origin.state]
-  const effective = () => (props.origin.effective === undefined ? props.t("state.nothing") : show(props.origin.effective))
-  const story = () => {
-    const o = props.origin
-    const by = o.byNames.join(", ")
-    const from = o.fromNames.join(", ")
-    const parts: string[] = []
-    if (o.state === "default") parts.push(props.schema.default !== undefined ? props.t("state.default.value", { value: show(props.schema.default) }) : props.t("state.default.help"))
-    else if (o.state === "configured") parts.push(props.t("state.configured.help"))
-    else if (o.state === "overridden") parts.push(props.t("state.overridden.help", { by, value: effective() }))
-    else if (o.state === "inherited") parts.push(props.t("state.inherited.help", { from, value: effective() }))
-    else if (o.state === "elsewhere") parts.push(props.t("state.elsewhere.help", { by, value: effective() }))
-    else parts.push([...o.fromNames, ...o.byNames].length ? props.t("state.adds.help", { others: [...o.fromNames, ...o.byNames].join(", ") }) : props.t("state.adds.alone"))
-    // A setting inside a group replaced whole (such as `experimental`) follows that group, not its own key.
-    if (o.rule.kind === "last" && o.unit.length > 0 && o.unit.length < props.path.length && o.state !== "default") parts.push(props.t("state.unit", { unit: o.unit.join(".") }))
-    if (!o.rule.verified) parts.push(props.t("state.unverified"))
-    return parts.join(" ")
-  }
+/** The tag a setting's origin shows: the six states of the brief, plus "adds" and "set later" for what they cannot say. */
+export type Badge = "default" | "unset" | "configured" | "inherited" | "overridden" | "adds" | "elsewhere"
+export const badgeOf = (origin: Origin, schema: JsonSchema): Badge => (origin.state === "default" ? (schema.default !== undefined ? "default" : "unset") : origin.state)
+
+/** What a setting's origin means, in a sentence or two: where the value comes from, and what is assumed. */
+export function storyOf(t: T, o: Origin, schema: JsonSchema, path: readonly string[]): string {
+  const effective = o.effective === undefined ? t("state.nothing") : show(o.effective)
+  const by = o.byNames.join(", ")
+  const from = o.fromNames.join(", ")
+  const parts: string[] = []
+  if (o.state === "default") parts.push(schema.default !== undefined ? t("state.default.value", { value: show(schema.default) }) : t("state.unset.help"))
+  else if (o.state === "configured") parts.push(t("state.configured.help"))
+  else if (o.state === "overridden") parts.push(t("state.overridden.help", { by, value: effective }))
+  else if (o.state === "inherited") parts.push(t("state.inherited.help", { from, value: effective }))
+  else if (o.state === "elsewhere") parts.push(t("state.elsewhere.help", { by, value: effective }))
+  else parts.push([...o.fromNames, ...o.byNames].length ? t("state.adds.help", { others: [...o.fromNames, ...o.byNames].join(", ") }) : t("state.adds.alone"))
+  // A setting inside a group replaced whole (such as `experimental`) follows that group, not its own key.
+  if (o.rule.kind === "last" && o.unit.length > 0 && o.unit.length < path.length && o.state !== "default") parts.push(t("state.unit", { unit: o.unit.join(".") }))
+  if (!o.rule.verified && o.state !== "default") parts.push(t("state.assumed"))
+  return parts.join(" ")
+}
+
+/** Where the value comes from: a tag with the whole story in its tooltip, opening the inspection when the page offers it. */
+function OriginTag(props: { t: T; ui: Context["ui"]; origin: Origin; schema: JsonSchema; path: readonly string[]; onInspect?: () => void }) {
+  const badge = () => badgeOf(props.origin, props.schema)
+  const tone = () => ({ default: undefined, unset: undefined, configured: "info", overridden: "warn", inherited: "accent", adds: "info", elsewhere: "warn" } as const)[badge()]
+  const story = () => storyOf(props.t, props.origin, props.schema, props.path)
+  const label = () => props.t(`state.${badge()}`)
   return (
     <props.ui.Tooltip value={story()}>
-      <span class="cfg-tag" data-tone={tone()} tabIndex={0} aria-label={story()}>
-        {props.t(`state.${props.origin.state}`)}
-      </span>
+      {props.onInspect ? (
+        <button type="button" class="cfg-tag" data-action="" data-tone={tone()} aria-haspopup="dialog" aria-label={`${label()}. ${props.t("state.inspect")}`} onClick={props.onInspect}>
+          {label()}
+        </button>
+      ) : (
+        <span class="cfg-tag" data-tone={tone()} tabIndex={0} aria-label={story()}>
+          {label()}
+        </span>
+      )}
     </props.ui.Tooltip>
   )
 }
@@ -273,10 +294,12 @@ function OriginNote(props: { t: T; origin: Origin }) {
   const text = () => {
     const o = props.origin
     const value = o.effective === undefined ? props.t("state.nothing") : show(o.effective)
-    if (o.state === "overridden") return props.t("state.overridden.help", { by: o.byNames.join(", "), value })
-    if (o.state === "inherited") return props.t("state.inherited.help", { from: o.fromNames.join(", "), value })
-    if (o.state === "elsewhere") return props.t("state.elsewhere.help", { by: o.byNames.join(", "), value })
-    return ""
+    const note =
+      o.state === "overridden" ? props.t("state.overridden.help", { by: o.byNames.join(", "), value })
+      : o.state === "inherited" ? props.t("state.inherited.help", { from: o.fromNames.join(", "), value })
+      : o.state === "elsewhere" ? props.t("state.elsewhere.help", { by: o.byNames.join(", "), value })
+      : ""
+    return note && !o.rule.verified ? `${note} ${props.t("state.assumed")}` : note
   }
   return (
     <Show when={text()}>

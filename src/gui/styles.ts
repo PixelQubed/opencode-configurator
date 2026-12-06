@@ -47,6 +47,25 @@ export const styles = `
 [data-flash] { animation: cfg-flash 2.2s ease-out; border-radius: 6px; }
 @keyframes cfg-flash { from { background: color-mix(in srgb, ${info} 24%, transparent); } to { background: transparent; } }
 
+/* Provenance inspection */
+.cfg-inspect { display: flex; flex-direction: column; gap: 14px; min-width: 0; font-size: 13px; line-height: 20px; }
+.cfg-inspect-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.cfg-i-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.cfg-i-facts dt { color: ${muted}; }
+.cfg-i-facts dd { display: flex; flex-direction: column; gap: 2px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cfg-i-sources { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-radius: 8px; background: ${layer2}; box-shadow: inset 0 0 0 0.5px ${borderMuted}; }
+.cfg-i-sources li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; min-width: 0; }
+.cfg-i-sources li + li { border-top: 0.5px solid ${borderMuted}; }
+.cfg-i-sources li[data-role="wins"] { box-shadow: inset 2px 0 0 ${info}; }
+.cfg-i-sources li[data-role="unset"] .cfg-i-source-name { color: ${muted}; }
+.cfg-i-source-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.cfg-i-source-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 530; }
+.cfg-i-source-path, .cfg-i-source-value { overflow-wrap: anywhere; font-size: 12px; line-height: 16px; }
+.cfg-i-source-role { font-size: 12px; line-height: 16px; color: ${muted}; }
+.cfg-i-source-role[data-role="wins"] { color: ${info}; }
+.cfg-i-source-role[data-role="replaced"] { color: ${warn}; }
+.cfg-i-source-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
 /* Sections: a heading over a list, as the native pages */
 .cfg-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cfg-sec-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -168,6 +187,8 @@ export const styles = `
   font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; color: ${muted}; background: ${layer2};
 }
 .cfg-tag:focus-visible { outline: ${focus}; outline-offset: 1px; }
+button.cfg-tag { border: 0; font-family: inherit; cursor: pointer; }
+button.cfg-tag:hover { filter: brightness(1.15); }
 ${tone(".cfg-tag", "success", success)}
 ${tone(".cfg-tag", "danger", danger)}
 ${tone(".cfg-tag", "warn", warn)}

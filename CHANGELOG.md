@@ -8,6 +8,13 @@
   and group, scrolls to the setting, focuses it and briefly highlights it (a static highlight under reduced
   motion). Only what the server's schema states is searched.
 
+- Provenance tags name the state plainly: Default (the server's schema states a default), Not configured (it states
+  none), Configured, Inherited, Overridden, Modified (changed here, unsaved), and for lists and later files Adds and
+  Set later. A tag opens an inspection: every file in precedence order with what it contributes, why the value in
+  effect is in effect, the schema default, and Edit this file or Show in folder for the originating file.
+- The value in effect is computed from the files by the server's merge rule; the server reports no combined value, so
+  the inspection says so, and where the rule was not confirmed the value is marked assumed.
+
 ## Unreleased — M2
 
 - Model catalogue with the server's limits, prices, capabilities and variants; the same facts under the model

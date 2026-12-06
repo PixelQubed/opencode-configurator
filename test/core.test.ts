@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { validate, type Json } from "../src/shared/core/options"
-import { combine, provenance, ruleAt, unitOf } from "../src/core/merge"
+import { combine, provenance, ruleAt, trace, unitOf } from "../src/core/merge"
 import { covers, evaluate, matches, shadowed, withDraft } from "../src/core/permissions"
 import { availability, formatModel, parseModel } from "../src/core/models"
 import { configSchema, discriminator, schemaAt } from "../src/core/schema"
@@ -318,5 +318,21 @@ describe("setting search", () => {
   test("every word must match, and an empty query finds nothing", () => {
     expect(search(index, "tokens sharing")).toEqual([])
     expect(search(index, "  ")).toEqual([])
+  })
+})
+
+describe("trace", () => {
+  test("marks the last document that sets a value as the one in effect", () => {
+    const roles = trace([{ model: "a/x" }, {}, { model: "b/y" }], ["model"]).map((item) => item.role)
+    expect(roles).toEqual(["replaced", "unset", "wins"])
+  })
+  test("follows a whole-replaced group, whose later document hides the field", () => {
+    const found = trace([{ experimental: { todo: true } }, { experimental: { other: 1 } }], ["experimental", "todo"])
+    expect(found.map((item) => item.role)).toEqual(["replaced", "wins"])
+    expect(found[1]!.value).toBeUndefined()
+  })
+  test("lists every document that adds to a list or a field-by-field group", () => {
+    expect(trace([{ instructions: ["a"] }, { instructions: ["b"] }], ["instructions"]).map((item) => item.role)).toEqual(["adds", "adds"])
+    expect(trace([{ compaction: { auto: true } }, { compaction: { auto: false } }], ["compaction", "auto"]).map((item) => item.role)).toEqual(["replaced", "wins"])
   })
 })

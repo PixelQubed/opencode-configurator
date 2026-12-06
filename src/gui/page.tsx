@@ -9,9 +9,11 @@ import { type PlacedRule, rulesOf, withDraft } from "../core/permissions"
 import { SERVICE_SCHEMA } from "../core/service"
 import { type Issue, type Json, type JsonObject, validate } from "../shared/core/options"
 import type { Diagnostic, HistoryEntry, Preview, Snapshot } from "../types"
+import { valueAt } from "../core/merge"
 import { buildIndex } from "../core/search"
 import { Field, type FormEnv, JsonField, Sec, SectionFields } from "./form"
 import { humanise, layerName, layerValues, originOf, show } from "./format"
+import { openInspection } from "./inspect"
 import { Toolbar } from "./toolbar"
 import { pointer } from "../shared/gui/option-fields"
 import type { Model, Target } from "./model"
@@ -110,6 +112,25 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
     origin: (path) => {
       const found = values()
       return found && snapshot() ? originOf(t, snapshot()!, found.values, found.at, path) : undefined
+    },
+    inspect: (path, schema, name) => {
+      const found = values()
+      const origin = found && snapshot() ? originOf(t, snapshot()!, found.values, found.at, path) : undefined
+      if (!found || !origin || !snapshot()) return
+      openInspection(ctx, {
+        name,
+        path,
+        schema,
+        snapshot: snapshot()!,
+        values: found.values,
+        at: found.at,
+        origin,
+        modified: JSON.stringify(valueAt(draft(), path)) !== JSON.stringify(valueAt(target()?.saved, path)),
+        edit: (layer) => {
+          model.choose(layer.id)
+          requestAnimationFrame(() => reveal(path))
+        },
+      })
     },
     rulesContext: (path, list) => {
       const file = target()?.file
