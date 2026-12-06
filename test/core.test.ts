@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { validate, type Json } from "../src/shared/core/options"
+import { changedPaths } from "../src/core/changes"
 import { combine, provenance, ruleAt, trace, unitOf } from "../src/core/merge"
 import { covers, evaluate, matches, shadowed, withDraft } from "../src/core/permissions"
 import { availability, formatModel, parseModel } from "../src/core/models"
@@ -334,5 +335,14 @@ describe("trace", () => {
   test("lists every document that adds to a list or a field-by-field group", () => {
     expect(trace([{ instructions: ["a"] }, { instructions: ["b"] }], ["instructions"]).map((item) => item.role)).toEqual(["adds", "adds"])
     expect(trace([{ compaction: { auto: true } }, { compaction: { auto: false } }], ["compaction", "auto"]).map((item) => item.role)).toEqual(["replaced", "wins"])
+  })
+})
+
+describe("changed settings", () => {
+  test("lists added, changed and removed settings by path; a list is one setting", () => {
+    const saved = { model: "a/x", compaction: { auto: true, buffer: 1 }, instructions: ["a"] }
+    const draft = { model: "a/x", compaction: { auto: false }, instructions: ["a", "b"], share: "auto" }
+    expect(changedPaths(saved, draft)).toEqual([["compaction", "auto"], ["compaction", "buffer"], ["instructions"], ["share"]])
+    expect(changedPaths(saved, saved)).toEqual([])
   })
 })

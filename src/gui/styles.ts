@@ -220,6 +220,14 @@ ${tone(".cfg-tag", "accent", accent)}
   background: var(--v2-background-bg-layer-02, var(--v2-background-bg-base)); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 .cfg-savebar [data-tone="warn"] { color: ${warn}; }
+.cfg-pending { flex-direction: column; align-items: stretch; gap: 6px; }
+.cfg-pending-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cfg-pending-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
+.cfg-pending-notes { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cfg-pending-notes li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 18px; color: ${muted}; }
+.cfg-pending-notes li > span { min-width: 0; overflow-wrap: anywhere; }
+.cfg-pending-notes li[data-tone="danger"] { color: ${danger}; }
+.cfg-pending-notes li[data-tone="warn"] { color: ${warn}; }
 .cfg-preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cfg-diff {
   margin: 0; max-height: 50vh; overflow: auto; padding: 8px 0; border-radius: 8px; border: 0.5px solid ${border};

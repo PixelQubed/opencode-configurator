@@ -14,6 +14,7 @@ import { buildIndex } from "../core/search"
 import { Field, type FormEnv, JsonField, Sec, SectionFields } from "./form"
 import { humanise, layerName, layerValues, originOf, show } from "./format"
 import { openInspection } from "./inspect"
+import { PendingBar } from "./pending"
 import { Toolbar } from "./toolbar"
 import { pointer } from "../shared/gui/option-fields"
 import type { Model, Target } from "./model"
@@ -289,7 +290,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
                   })()}
                 </div>
               </div>
-              <Show when={target()}>{(file) => <SaveBar ctx={ctx} model={model} target={file()} />}</Show>
+              <Show when={target()}>{(file) => <PendingBar ctx={ctx} model={model} target={file()} issues={issues()} origin={env.origin} jump={jump} />}</Show>
             </>
           )}
         </Show>
@@ -451,127 +452,10 @@ function ServiceEditor(props: { ctx: Context; model: Model }) {
             <div class="cfg-card">
               <Field env={env} schema={SERVICE_SCHEMA} path={[]} name="service" value={value()} bare onChange={(next) => props.model.put(current(), (next ?? {}) as JsonObject)} />
             </div>
-            <SaveBar ctx={props.ctx} model={props.model} target={current()} />
+            <PendingBar ctx={props.ctx} model={props.model} target={current()} issues={issues()} origin={() => undefined} />
           </Show>
         </Sec>
       )}
-    </Show>
-  )
-}
-
-/** Unsaved changes in one file: discard, or review the exact change and save it. */
-function SaveBar(props: { ctx: Context; model: Model; target: Target }) {
-  const ui = props.ctx.ui
-  const t = props.ctx.t as T
-  const draft = () => props.model.valueOf(props.target)
-  const count = () => {
-    const base = props.target.saved ?? {}
-    return countChanges(base, draft())
-  }
-  const name = () => props.target.file.split(/[\\/]/).slice(-2).join("/")
-  return (
-    <Show when={props.model.dirty(props.target)}>
-      <div class="cfg-savebar" role="region" aria-label={t("save.title", { file: name() })}>
-        <Show
-          when={!props.model.stale(props.target)}
-          fallback={
-            <>
-              <span class="cfg-grow" data-tone="warn">{t("save.stale", { file: name() })}</span>
-              <ui.Button size="small" variant="neutral" onClick={() => props.model.discard(props.target)}>
-                {t("save.reload")}
-              </ui.Button>
-            </>
-          }
-        >
-          <span class="cfg-grow">{props.ctx.plural("save.changes", count(), { file: name() })}</span>
-          <ui.Button size="small" variant="ghost" onClick={() => props.model.discard(props.target)}>
-            {t("save.discard")}
-          </ui.Button>
-          <ui.Button size="small" variant="contrast" icon="check" onClick={() => void review(props.ctx, props.model, props.target)}>
-            {t("save.review")}
-          </ui.Button>
-        </Show>
-      </div>
-    </Show>
-  )
-}
-
-/** How many settings differ, counting leaves of objects. */
-function countChanges(a: Json | undefined, b: Json | undefined): number {
-  const isObject = (value: Json | undefined): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value)
-  if (isObject(a) && isObject(b)) return [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((sum, key) => sum + countChanges(a[key], b[key]), 0)
-  return JSON.stringify(a) === JSON.stringify(b) ? 0 : 1
-}
-
-/** Shows the main process's preview of a save (diff and when it applies), and saves on confirmation. */
-async function review(ctx: Context, model: Model, target: Target) {
-  const t = ctx.t as T
-  const preview = await model.preview(target)
-  const name = target.file.split(/[\\/]/).slice(-2).join("/")
-  if (!preview.ok) {
-    ctx.toast.show({ title: t("save.refused", { error: preview.error }), variant: "error", duration: 12_000 })
-    return
-  }
-  ctx.dialogs.open((dialog) => {
-    const ui = ctx.ui
-    const [saving, setSaving] = createSignal(false)
-    const confirm = async () => {
-      setSaving(true)
-      const result = await model.save(target)
-      setSaving(false)
-      dialog.close()
-      ctx.toast.show(
-        result.ok
-          ? { title: t("save.done", { file: name }), description: result.applies.map((note) => t(`applies.${note.applies}`, { keys: note.keys.join(", ") })).join(" "), variant: "success", duration: 10_000 }
-          : { title: t("save.refused", { error: result.error }), variant: "error", duration: 12_000 },
-      )
-    }
-    return (
-      <ui.Dialog
-        title={t("save.title", { file: name })}
-        description={target.file}
-        size="large"
-        footer={
-          <>
-            <ui.Button variant="ghost" onClick={() => dialog.close()}>
-              {t("cancel")}
-            </ui.Button>
-            <ui.Button variant="contrast" busy={saving()} disabled={saving()} onClick={() => void confirm()}>
-              {saving() ? t("save.saving") : t("save.confirm")}
-            </ui.Button>
-          </>
-        }
-      >
-        <div class="cfg-preview">
-          <For each={preview.applies}>
-            {(note) => (
-              <p class="cfg-banner" data-tone={note.applies === "live" ? "info" : "warn"}>
-                {t(`applies.${note.applies}`, { keys: note.keys.join(", ") })}
-              </p>
-            )}
-          </For>
-          <h4 class="cfg-heading">{t("save.diff")}</h4>
-          <Diff ctx={ctx} preview={preview} />
-        </div>
-      </ui.Dialog>
-    )
-  })
-}
-
-function Diff(props: { ctx: Context; preview: Preview }) {
-  const t = props.ctx.t as T
-  return (
-    <Show when={props.preview.diff.some((line) => line.kind === "add" || line.kind === "remove")} fallback={<p class="cfg-muted">{t("save.diff.none")}</p>}>
-      <pre class="cfg-diff" aria-label={t("save.diff")}>
-        <For each={props.preview.diff}>
-          {(line) => (
-            <div data-kind={line.kind}>
-              <span aria-hidden="true">{line.kind === "add" ? "+" : line.kind === "remove" ? "−" : line.kind === "gap" ? "⋯" : " "}</span>
-              {line.kind === "gap" ? "" : line.text}
-            </div>
-          )}
-        </For>
-      </pre>
     </Show>
   )
 }

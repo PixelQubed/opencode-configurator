@@ -15,6 +15,11 @@
 - The value in effect is computed from the files by the server's merge rule; the server reports no combined value, so
   the inspection says so, and where the rule was not confirmed the value is marked assumed.
 
+- Pending-changes bar: the number of unsaved changes and where they would be saved (scope and file); validation
+  errors and warnings, each with a button to the setting; changes a later file overrides (they would not take effect);
+  and when each change applies (live, Desktop relaunch, service restart). Discard, Preview diff (read-only) and
+  Review and save are separate actions.
+
 ## Unreleased — M2
 
 - Model catalogue with the server's limits, prices, capabilities and variants; the same facts under the model
