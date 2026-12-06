@@ -1,0 +1,23 @@
+{
+  "name": "@pixelqubed/opencode-configurator",
+  "version": "0.0.0-staging.1",
+  "description": "Placeholder that holds the package name while trusted publishing is set up. It is not the plugin: install 1.0.0 or later.",
+  "author": "PixelQubed",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PixelQubed/opencode-configurator.git"
+  },
+  "homepage": "https://github.com/PixelQubed/opencode-configurator#readme",
+  "bugs": {
+    "url": "https://github.com/PixelQubed/opencode-configurator/issues"
+  },
+  "files": [
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "staging"
+  }
+}

@@ -1,8 +1,7 @@
 # Interoperability with other plugins
 
 Each plugin stays independently useful: the Configurator needs none of the others, and none needs it. This note
-records what was investigated (read-only; no other plugin's repository was changed), what the page does to stay out of
-their way, and what an integration would need.
+records what was investigated, what the page does to stay out of their way, and what an integration would need.
 
 ## What the page does
 
@@ -16,9 +15,9 @@ their way, and what an integration would need.
 
 ## Not verified
 
-Wide Mode, Animate Everything and Status Bar were not installed in the isolated profile, so the page has not been seen
-with any of them. A plugin that animates every element or changes global spacing could affect it. This needs a run in
-the isolated Desktop with each plugin enabled, which needs the screen.
+The page has not been seen with other plugins that restyle Settings or change its width (for example a wide-layout,
+animation or status-bar plugin). A plugin that animates every element or changes global spacing could affect it. This
+needs a run in Desktop with each plugin enabled.
 
 ## Extension Manager (read-only findings)
 

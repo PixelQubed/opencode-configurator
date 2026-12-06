@@ -18,19 +18,23 @@ Settings page (window)                Main process                           Ope
 | `src/shared/` | Unmodified copies of Extension Manager modules (JSONC editing, schema validation and masking, form helpers), pinned by hash in `SOURCE.json` | `jsonc-parser` |
 | `src/core/` | Pure logic: schema dereferencing, merge rules and provenance, layer placement, permissions, models, diagnostics, history, diff, list edits | `src/shared/` |
 | `src/main/` | Main process: reads the server and files, plans and writes saves, keeps history | `src/core/`, Node |
-| `src/gui/` | The settings page and its controls | `src/core/`, Solid, the plugin SDK |
+| `src/gui/` | The settings page and its controls: `page.tsx` (tabs, wiring), `toolbar.tsx` (scope, file, search), `form.tsx` (generated rows, provenance tags), `inspect.tsx` (where a value comes from), `pending.tsx` (the pending-changes bar and the review and diff dialogs), `models.tsx`, `catalogue.tsx` and `rules.tsx` (the dedicated editors) | `src/core/`, Solid, the plugin SDK |
 
 `src/core/` has no I/O and is covered by unit tests; `src/main/configurator.ts` is covered by integration tests
-against temporary folders and a fake server, and was driven against a real 2.4.5 server.
+against temporary folders and a fake server, and was driven against a real 2.4.5 server. The window is built with the
+SDK's own components (`Select`, `Switch`, `Button`, `Menu`, `Tooltip`, `Dialog`), the app's theme tokens and a
+stylesheet whose every class is prefixed `cfg-`, so it follows the app's look and both themes.
 
 ## Saving
 
 1. The window keeps a draft per file: the value it started from (`base`), the edited value and the file's hash.
-2. `preview` and `save` both run `plan`: the file must be one the server reads for the scope (or `service.json`);
-   its hash must match; it must parse. The changed settings (`base` → value) are unmasked, a moved hidden value is
+2. `preview` and `save` both run `plan`: the file must be one the server reads for the scope (or `service.json`),
+   and the path used is the one the server listed, not the window's spelling of it; its hash must match; it must
+   parse. The changed settings (`base` → value) are unmasked, a moved hidden value is
    refused, and only those settings are edited (`src/core/list-edit.ts`, then `src/shared/core/jsonc-edit.ts`).
    The result must parse and the touched settings must validate.
-3. `save` writes atomically (temporary file, drift check, rename) and records a history entry of setting paths and
+3. `save` writes atomically (a temporary file with an unpredictable name, created exclusively; a drift check; a
+   rename) and records a history entry of setting paths and
    non-credential values.
 4. `rollback` restores an entry's `before` values when every setting still holds that entry's `after`; otherwise
    it refuses and names the settings that changed.
