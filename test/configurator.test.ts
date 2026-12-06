@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readFileSync } from "node:fs"
 import { parseJsonc } from "../src/shared/core/jsonc-edit"
 import { placeLayers } from "../src/core/layers"
 import { Configurator } from "../src/main/configurator"
-import { hashText } from "../src/main/files"
+import { ConcurrentEditError, atomicWrite, hashText, readState } from "../src/main/files"
 import type { HistoryEntry, Snapshot } from "../src/types"
 
 const openapi = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "openapi-config-2.4.5.json"), "utf8"))
@@ -181,6 +181,34 @@ describe("saving", () => {
     const result = await configurator.save({ location: "", file: path, base: snapshot.service.value!, value: { ...snapshot.service.value!, port: 4097 }, hash: snapshot.service.hash })
     expect(result.applies).toEqual([{ applies: "service-restart", keys: ["port"] }])
     expect(parseJsonc(await readFile(path, "utf8")).value).toEqual({ port: 4097, password: "pw-1", env: { TOKEN: "t-1" } })
+  })
+})
+
+describe("which file is written", () => {
+  test("the path the server lists, not the spelling the window sent", async () => {
+    // The match ignores case; on a case-sensitive file system a differently-cased name is another file.
+    const listed = join(globalDir, "opencode.json")
+    const sent = join(globalDir, "OPENCODE.JSON")
+    const result = await configurator.save({ location: "", file: sent, base: null, value: { default_agent: "build" }, hash: "" })
+    expect(result.ok).toBe(true)
+    expect(await readdir(globalDir)).toEqual(["opencode.json"])
+    expect(history[0]?.file).toBe(listed)
+    expect(await configurator.rollback({ location: "", file: sent, id: history[0]!.id })).toMatchObject({ ok: true })
+    expect(await readdir(globalDir)).toEqual(["opencode.json"])
+  })
+})
+
+describe("atomic write", () => {
+  test("leaves no temporary file behind, after a write or a refusal", async () => {
+    const path = join(globalDir, "opencode.json")
+    await writeFile(path, "{}")
+    const state = await readState(path)
+    await atomicWrite(state, '{ "share": "auto" }')
+    expect(await readFile(path, "utf8")).toBe('{ "share": "auto" }')
+    // The file changed after it was read: the write is refused and the folder holds only the file.
+    await expect(atomicWrite(state, "{ }")).rejects.toBeInstanceOf(ConcurrentEditError)
+    expect(await readFile(path, "utf8")).toBe('{ "share": "auto" }')
+    expect(await readdir(globalDir)).toEqual(["opencode.json"])
   })
 })
 

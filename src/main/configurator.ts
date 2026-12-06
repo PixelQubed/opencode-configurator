@@ -35,6 +35,13 @@ export interface ConfiguratorOptions {
   readonly id?: () => string
 }
 
+/** A file a save may write: the path exactly as the server (or the global folder) names it. */
+interface Target {
+  readonly schema?: JsonSchema
+  readonly service: boolean
+  readonly path: string
+}
+
 export interface EditInput {
   readonly location: string
   readonly file: string
@@ -167,7 +174,7 @@ export class Configurator {
   }
 
   /** The files a save may name for this location, each with the schema it is checked against. */
-  private async targets(location: string): Promise<Map<string, { schema?: JsonSchema; service: boolean }>> {
+  private async targets(location: string): Promise<Map<string, Target>> {
     const sidecar = this.options.sidecar
     const projects = location ? await sidecar.projects() : []
     if (location && !projects.some((project) => key(project.directory) === key(location))) throw new Error("That project is not one the OpenCode server knows; nothing was written.")
@@ -175,9 +182,10 @@ export class Configurator {
     const globalDir = await this.globalDir(Array.isArray(entries) ? entries : [])
     const placed = placeLayers({ entries: Array.isArray(entries) ? entries : [], globalDir, location, managedDir: this.options.managedDir })
     const schema = (await this.loadSchema())?.root
-    const out = new Map<string, { schema?: JsonSchema; service: boolean }>()
-    for (const item of placed) if (item.path && ["global", "explicit", "project", "project-dir"].includes(item.kind)) out.set(key(item.path), { schema, service: false })
-    out.set(key(join(globalDir, SERVICE_FILE)), { schema: SERVICE_SCHEMA, service: true })
+    const out = new Map<string, Target>()
+    for (const item of placed) if (item.path && ["global", "explicit", "project", "project-dir"].includes(item.kind)) out.set(key(item.path), { schema, service: false, path: item.path })
+    const service = join(globalDir, SERVICE_FILE)
+    out.set(key(service), { schema: SERVICE_SCHEMA, service: true, path: service })
     return out
   }
 
@@ -205,14 +213,16 @@ export class Configurator {
   /** Plans a save without writing: the new text, its redacted diff and when it applies, or why it is refused. */
   private async plan(input: EditInput): Promise<{ preview: Preview; state?: FileState; text?: string; base?: Json; value?: Json }> {
     const refuse = (error: string): { preview: Preview } => ({ preview: { ok: false, error, diff: [], changes: 0, applies: [] } })
-    let target: { schema?: JsonSchema; service: boolean } | undefined
+    let target: Target | undefined
     try {
       target = (await this.targets(input.location)).get(key(input.file))
     } catch (error) {
       return refuse(message(error))
     }
     if (!target) return refuse("That file is not one OpenCode reads for this location; nothing was written.")
-    const state = await readState(input.file)
+    // The path the server listed, never the spelling the window sent: the match above ignores case, and on a
+    // case-sensitive file system `OPENCODE.JSON` is another file.
+    const state = await readState(target.path)
     if (state.hash !== input.hash) return refuse("The file changed since the editor read it. Reload to see the change, then edit again.")
     const current = state.exists ? parseJsonc(state.text) : { value: {} as JsonObject, error: "" }
     if (!current.value) return refuse(`The file cannot be parsed (${current.error}); fix it by hand first. Nothing was written.`)
@@ -260,7 +270,7 @@ export class Configurator {
       } catch (error) {
         return { ok: false, error: error instanceof ConcurrentEditError ? `${error.message}; nothing was written. Reload and edit again.` : `Writing failed: ${message(error)}`, applies: [] }
       }
-      const entry: HistoryEntry = { id: this.newId(), at: this.now(), file: input.file, kind: "save", changes: record(planned.base, planned.value) }
+      const entry: HistoryEntry = { id: this.newId(), at: this.now(), file: planned.state.path, kind: "save", changes: record(planned.base, planned.value) }
       this.options.history.set(trim([entry, ...this.options.history.get()]))
       return { ok: true, error: "", applies: planned.preview.applies, entry }
     })
@@ -275,11 +285,11 @@ export class Configurator {
     return serialise(async () => {
       const entry = this.options.history.get().find((item) => item.id === input.id && key(item.file) === key(input.file))
       if (!entry) return { ok: false, error: "That history entry no longer exists.", applies: [] }
-      const state = await readState(input.file)
-      const current = state.exists ? parseJsonc(state.text) : { value: {} as JsonObject, error: "" }
-      if (!current.value) return { ok: false, error: `The file cannot be parsed (${current.error}); nothing was rolled back.`, applies: [] }
       const target = (await this.targets(input.location)).get(key(input.file))
       if (!target) return { ok: false, error: "That file is not one OpenCode reads for this location; nothing was written.", applies: [] }
+      const state = await readState(target.path)
+      const current = state.exists ? parseJsonc(state.text) : { value: {} as JsonObject, error: "" }
+      if (!current.value) return { ok: false, error: `The file cannot be parsed (${current.error}); nothing was rolled back.`, applies: [] }
       const masked = maskDocument(current.value, target.schema).masked
       const plan = rollbackPlan(entry, masked)
       if (plan.conflicts.length) return { ok: false, error: `These settings changed after that save, so it was not rolled back: ${plan.conflicts.join(", ")}.`, applies: [], skipped: plan.skipped }
@@ -292,7 +302,7 @@ export class Configurator {
         return { ok: false, error: `${message(error)}; nothing was written.`, applies: [] }
       }
       const after = maskDocument(parseJsonc(text).value!, target.schema).masked
-      const done: HistoryEntry = { id: this.newId(), at: this.now(), file: input.file, kind: "rollback", of: entry.id, changes: record(masked, after) }
+      const done: HistoryEntry = { id: this.newId(), at: this.now(), file: state.path, kind: "rollback", of: entry.id, changes: record(masked, after) }
       this.options.history.set(trim([done, ...this.options.history.get()]))
       const keys = [...new Set(plan.changes.map((change) => change.path[0]!))]
       return { ok: true, error: "", applies: appliesFor(keys, target.service), entry: done, skipped: plan.skipped }

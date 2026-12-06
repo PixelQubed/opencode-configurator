@@ -9,7 +9,7 @@
  * 3. A symbolic link is written through, so the link survives.
  * 4. Every write in this process is serialised.
  */
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { chmod, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 
@@ -84,9 +84,11 @@ export async function atomicWrite(state: FileState, text: string): Promise<void>
   const target = await resolveTarget(state.path)
   const mode = state.baseline?.mode ?? DEFAULT_MODE
   await mkdir(dirname(target), { recursive: true })
-  const tmp = `${target}.configurator-${process.pid}-${Date.now()}.tmp`
+  // An unpredictable name, created exclusively ("wx" fails on an existing file and never follows a link planted at
+  // that name), so a repository cannot make a save write somewhere else through a pre-made link.
+  const tmp = `${target}.configurator-${randomBytes(8).toString("hex")}.tmp`
   try {
-    await writeFile(tmp, text, { encoding: "utf8", mode })
+    await writeFile(tmp, text, { encoding: "utf8", mode, flag: "wx" })
     // Windows has no POSIX modes; chmod is a no-op there.
     await chmod(tmp, mode).catch(() => undefined)
     const reason = drift(state.baseline, await observe(target))
