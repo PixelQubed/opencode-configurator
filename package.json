@@ -1,16 +1,24 @@
 {
   "name": "@pixelqubed/opencode-configurator",
-  "version": "0.1.0-dev.0",
-  "private": true,
+  "version": "1.0.0",
   "description": "A graphical editor for OpenCode's whole configuration: agents, providers and models, ordered permission rules, MCP servers, skills and commands, compaction, server and terminal settings, with effective values, diagnostics, previews, history and rollback.",
   "author": "PixelQubed",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PixelQubed/opencode-configurator.git"
+  },
+  "homepage": "https://github.com/PixelQubed/opencode-configurator#readme",
+  "bugs": {
+    "url": "https://github.com/PixelQubed/opencode-configurator/issues"
+  },
   "keywords": [
     "opencode",
     "opencode-plugin",
     "opencode-desktop",
     "configuration",
-    "settings"
+    "settings",
+    "config-editor"
   ],
   "type": "module",
   "exports": {
@@ -23,10 +31,14 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "opencode": ">=2.4.5"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "vite build",
@@ -38,6 +50,14 @@
   "peerDependencies": {
     "@opencode/plugin": "^2.4.5",
     "effect": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    },
+    "effect": {
+      "optional": true
+    }
   },
   "dependencies": {
     "jsonc-parser": "3.3.1"
@@ -51,5 +71,11 @@
     "typescript": "^5.8.0",
     "vite": "7.3.7",
     "vite-plugin-solid": "2.11.10"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "glob": "^15.0.0",
+    "minimatch": "^11.0.10",
+    "tar": "^8.1.3"
   }
 }
