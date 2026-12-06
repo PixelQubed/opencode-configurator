@@ -10,8 +10,13 @@ experimental flags the server supports.
 ## What it does
 
 - **Builds its controls from the running server's own schema**, so the page matches the OpenCode version in use.
-- **Shows where every value comes from**: default, set in this file, inherited from an earlier file, overridden by a
-  later one, or added to a list, with the value in effect.
+- **Shows where every value comes from**: Default, Not configured, Configured, Inherited, Overridden or Modified.
+  Click a tag to see every file's part, the rule that combines them and a way to the originating file. The value in
+  effect is computed from the files (the server reports none) and marked assumed where the rule is unconfirmed.
+- **Finds any setting**: a compact toolbar (scope, file, search) searches names, keys and descriptions across every
+  tab and takes you to the setting.
+- **Keeps changes in view**: a bar counts unsaved changes, names where they will be saved, lists errors, warnings,
+  changes a later file overrides and when each applies, with Discard, Preview diff and Review and save.
 - **Edits global and project scopes**, in any file the server reads for that scope.
 - **Never rewrites a file**: only the settings you change are edited. Comments, formatting, settings it does not
   know and credentials stay as they are. Credentials are never shown or recorded.
