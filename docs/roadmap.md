@@ -1,6 +1,6 @@
 # Roadmap
 
-## 1.0.0 (6 December 2026)
+## 1.0.0 (not yet released)
 
 The first release. It edits all of OpenCode's configuration from one Settings page, with every change previewed and
 every save reversible. The Desktop plugin API it builds on is still marked experimental by OpenCode, so a new
@@ -10,6 +10,7 @@ schema, which keeps most upgrades free.
 | Area | In 1.0.0 |
 | --- | --- |
 | Schema | Read from the running server's `/openapi.json` and cached by server version; settings the server does not describe are not offered |
+| Explanations | A description, an example for typed fields and a documentation link for every 2.4.5 setting; the key and provenance state in the title's tooltip |
 | Scopes and files | Global and each known project; every file the server reads for the scope, including files that do not exist yet; `service.json` |
 | Tabs | General, Models, Agents, Permissions, Extensions, Files, Diagnostics, History |
 | Finding settings | A compact toolbar (scope, file, search) and a search across every tab by name, key or description |
@@ -33,5 +34,9 @@ These are known gaps, not promises.
 - A check, on each new server version, that lists settings that changed since the schema last seen.
 - Opening another plugin's settings page from this one, and back. The plugin SDK offers no way to do it; see
   [Interoperability](interoperability.md).
-- Checks on macOS and Linux Desktop, other OpenCode versions, a screen reader, and next to other plugins that restyle
-  Settings.
+- Checks on macOS and Linux Desktop, other OpenCode versions, a screen reader, and next to plugins other than Wide
+  Mode that restyle Settings.
+- Opting in to Wide Mode (`data-wide-mode`). The page lays out well when widened (see
+  [Interoperability](interoperability.md#wide-mode)); whether it should widen by default is the owner's decision.
+- Descriptions for settings a newer OpenCode adds. The server's own description is shown when it publishes one;
+  otherwise a new setting shows its name only until the table is extended.

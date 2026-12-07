@@ -28,7 +28,9 @@ nothing more than that.
 - **It makes no network requests of its own.** The main process talks only to the OpenCode server Desktop is running,
   with the endpoint and credentials Desktop supplies. The only calls that change the server are Connect and
   Disconnect for an MCP server the server lists; they change its running state and write no file. The window loads
-  no remote content, and renders every value as text, never as HTML.
+  no remote content, and renders every value as text, never as HTML. A setting's documentation button asks Desktop
+  to open a fixed `https://opencode.ai/docs/` address in the system browser; nothing from the configuration is put
+  in that address.
 - **It runs no commands and loads no code.** It does not install, update or remove plugins, start processes or use
   the shell.
 - **It ships one dependency**, `jsonc-parser`. `@opencode/plugin` and `effect` are optional peers that OpenCode

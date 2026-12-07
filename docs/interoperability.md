@@ -13,11 +13,27 @@ records what was investigated, what the page does to stay out of their way, and 
 - Its only animations are a short highlight and a disclosure arrow; both stop under `prefers-reduced-motion`.
 - Colours come from the app's own `--v2-*` theme tokens with fallbacks, so both themes follow.
 
+## Wide Mode
+
+Checked on 7 December 2026 with Wide Mode 1.0.2, loaded from its checkout (`main`, `3253b1c`, unmodified) into the
+Configurator's isolated profile next to this plugin, in the real OpenCode Desktop 2.4.5 on Windows 11. Wide Mode was
+removed from the profile afterwards and its setting returned to the default.
+
+| Case | Window (CSS px) | Result |
+| --- | --- | --- |
+| Wide Mode on, default settings | about 3030 | The Configuration page keeps the app's 728 px column: it does not carry `data-wide-mode`, and Wide Mode widens only pages that opt in. Wide Mode's own page widens beside it. Nothing changes in the Configurator |
+| **Which plugin pages: All plugin pages** | about 3030 | The column widens to about 2090 px. Rows stretch with the control at the row's end; the toolbar, tabs, pending bar, catalogue table, permission rule grid, effective rules list and request tester follow the width with no overlap or sideways scrolling. This check showed description lines of about 200 characters, so descriptions now stop at 110 characters a line; that cap was checked in the harness at a 2000 px page, not again in Desktop |
+| Wide Mode on, narrow window | about 920 | Below Wide Mode's 1024 px threshold: the page is as without Wide Mode |
+
+The page is ready to opt in: it has no `max-width` of its own, lays out by container queries on its own width, and
+puts its table in a block that can scroll. Opting in is one attribute on the page's root, and would widen the page
+for owners who have Wide Mode with its default settings. It is not done, because it changes how the page looks for
+those owners; it is a decision for the owner.
+
 ## Not verified
 
-The page has not been seen with other plugins that restyle Settings or change its width (for example a wide-layout,
-animation or status-bar plugin). A plugin that animates every element or changes global spacing could affect it. This
-needs a run in Desktop with each plugin enabled.
+The page has not been seen next to other plugins that restyle Settings (an animation or status-bar plugin, for
+example). A plugin that animates every element or changes global spacing could affect it.
 
 ## Extension Manager (read-only findings)
 

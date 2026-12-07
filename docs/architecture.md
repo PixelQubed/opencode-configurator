@@ -16,14 +16,37 @@ Settings page (window)                Main process                           Ope
 | Folder | Role | Depends on |
 | --- | --- | --- |
 | `src/shared/` | Unmodified copies of Extension Manager modules (JSONC editing, schema validation and masking, form helpers), pinned by hash in `SOURCE.json` | `jsonc-parser` |
-| `src/core/` | Pure logic: schema dereferencing, merge rules and provenance, layer placement, permissions, models, diagnostics, history, diff, list edits | `src/shared/` |
+| `src/core/` | Pure logic: schema dereferencing, setting descriptions (`descriptions.ts`), merge rules and provenance, layer placement, permissions, models, diagnostics, history, diff, list edits | `src/shared/` |
 | `src/main/` | Main process: reads the server and files, plans and writes saves, keeps history | `src/core/`, Node |
-| `src/gui/` | The settings page and its controls: `page.tsx` (tabs, wiring), `toolbar.tsx` (scope, file, search), `form.tsx` (generated rows, provenance tags), `inspect.tsx` (where a value comes from), `pending.tsx` (the pending-changes bar and the review and diff dialogs), `models.tsx`, `catalogue.tsx` and `rules.tsx` (the dedicated editors) | `src/core/`, Solid, the plugin SDK |
+| `src/gui/` | The settings page and its controls: `page.tsx` (tabs, wiring), `toolbar.tsx` (scope, file, search), `form.tsx` (generated rows, title tooltips, entries), `select.tsx` (the app's select with safe keys), `format.ts` (labels, provider names, numbers), `inspect.tsx` (where a value comes from), `pending.tsx` (the pending-changes bar and the review and diff dialogs), `models.tsx`, `catalogue.tsx` (the model table, agent and MCP facts) and `rules.tsx` (the dedicated editors) | `src/core/`, Solid, the plugin SDK |
 
 `src/core/` has no I/O and is covered by unit tests; `src/main/configurator.ts` is covered by integration tests
 against temporary folders and a fake server, and was driven against a real 2.4.5 server. The window is built with the
 SDK's own components (`Select`, `Switch`, `Button`, `Menu`, `Tooltip`, `Dialog`), the app's theme tokens and a
 stylesheet whose every class is prefixed `cfg-`, so it follows the app's look and both themes.
+
+## The schema and its text
+
+`src/core/schema.ts` reads `/openapi.json`, dereferences the configuration schema and passes it through `annotate()`
+in `src/core/descriptions.ts`. The server's OpenAPI document keeps almost none of the descriptions OpenCode's own
+schema carries, so `annotate()` adds, per setting path: a description, an example (shown under the description and
+as the placeholder), a readable title where the key does not read well, labels for enum values, and a link into
+opencode.ai/docs. Every title goes through `titleCase()`. A description the server does publish wins, so a newer
+server's text replaces the table's; a test fails if a 2.4.5 setting has no description or a link leaves
+opencode.ai/docs.
+
+## Rows and titles
+
+Each setting is a row (`Shell` in `form.tsx`): title, documentation button, tags, description, example, then the
+control. The setting's key and its provenance state are not printed on the row: they are the title's tooltip
+(`TitleTip`), and clicking the title opens the inspection. The Required and Modified tags are shown only while the
+row is hovered or focused. Inside a named entry (an agent, a provider, an MCP server), `Group` puts the settings the
+entry sets, the ones it must set and the ones that describe it (`ENTRY_KEYS`) first, and folds the rest under
+**More settings**; which settings are first is decided when the entry opens, so focus does not jump while typing.
+
+Desktop 2.4.5's `Select` finds an option with the selector `[data-key="<value>"]`, built without escaping, so a
+value with a quotation mark or backslash throws when the list opens. `src/gui/select.tsx` wraps it: the app sees
+the keys `o0`, `o1`… and the page maps them back to its own values.
 
 ## Saving
 

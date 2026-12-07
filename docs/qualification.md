@@ -205,3 +205,52 @@ too (the app's own select, switch and button sizes; focus order; the sticky bar;
 the value in effect is always computed. A harness stand-in `<select>` showed its first option when its value was
 unset; that is the stand-in, not the page.
 
+## Native pass for 1.0.0 (2026-12-06 to 2026-12-07)
+
+Owner requests: describe every setting, add examples and documentation buttons, fix a drop-down that blanked the
+page, fix capitalisation, then a series of layout reviews (padding, tags only on hover, the key and state as the
+title's tooltip, the model catalogue as a table with variant pills, a cleaner agent entry, aligned permission
+rules).
+
+**Verification boundary.** Each change was first checked in the harness, then in the **real OpenCode Desktop 2.4.5**
+in the isolated profile (window 1800 × 1250 px, about 1440 CSS px), captured with `PrintWindow` from that window
+only. The owner reviewed the result and accepted the layout on 7 December 2026.
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Typecheck, tests, build | `npm run check` | Passed; 59 tests (new: every 2.4.5 setting has a description; documentation links stay on opencode.ai/docs; Title Case keeps minor words and acronyms); bundle 245.6 kB (71.4 kB gzip) |
+| Drop-down blank page | Desktop | Every select opens; enum values with quotation marks and Windows paths no longer throw. Cause: Desktop's `Select` builds `[data-key="…"]` without escaping |
+| Descriptions, examples, documentation button | Desktop | Shown on General; Username's example is Lily; the button opened the Update section of opencode.ai/docs in the system browser |
+| Title tooltip | Desktop | Hovering Update and Share showed the key, the state (Not configured, Configured) and why |
+| Capitalisation | Desktop | Titles and headings in Title Case (Time Zone, Effective Top-Level Rules, Test a Request); file names as written |
+| Model picker | Desktop | Options read "Big Pickle — OpenCode"; the edit button sits beside the picker |
+| Model catalogue | Desktop | One row per model, columns aligned, provider not broken mid-word, variants as pills on their own line (X-High for `xhigh`), a wrapped Supports list never starts a line with "·" |
+| Agent entry | Desktop | Collapsed: name, mode tag, description. Open: server facts without a repeated description, Model, Description (shown whole), Mode, Permissions, "More settings (6)", name last; built-in agents to customise as pills |
+| Permission rules | Desktop | Coloured bars on the title's left edge, headings over their columns, single description; effective list in fixed columns |
+| Wide Mode | Desktop | See [interoperability.md](interoperability.md#wide-mode) |
+| README screenshots | Desktop | Retaken from the isolated window and cropped so no local path, real project or open scope list shows |
+
+**Not checked.** The light theme in Desktop for this pass, a screen reader, and keyboard order through the new
+catalogue table (each name is a button, so it is reachable; the order was not walked).
+
+## Security audit for 1.0.0
+
+A review of the boundary SECURITY.md describes, done before the first release, re-run on 7 December 2026 after the
+native pass. It covered what the window can ask the main process to do, what leaves the main process, what is
+written to disk, what is installed, and how a release is built.
+
+| Area | Finding | Outcome |
+| --- | --- | --- |
+| Which file a save writes | The main process matched the window's path against the server's list ignoring case, then wrote the window's spelling. On a case-sensitive file system that could be another file | Fixed (`ad5e776`): the path written is the one the server listed. Test: "the path the server lists, not the spelling the window sent" |
+| Temporary file | The file written before the rename had a predictable name, so a link planted there could redirect the write | Fixed (`ad5e776`): unpredictable name, created exclusively; none is left behind after a write or a refusal (tested) |
+| Credentials to the window | Values under credential-like names, write-only schema values and `env`, `environment` and `headers` are masked; a moved hidden value is refused; the diff is redacted | Confirmed by tests ("masks credentials…", "changes only the edited setting, keeping … hidden credentials", "diff redacts credentials", "service env values are all masked") |
+| Model list | The server's model list carries each model's settings, headers and body, which can hold an API key | Confirmed: only descriptive fields are copied (test: "the model catalogue … never the server's settings or headers"); the native table shows only those |
+| History | Records setting paths and non-credential values only; a credential change cannot be rolled back | Confirmed (test: "history keeps no credentials…") |
+| Server actions | Only Connect and Disconnect for an MCP server the server lists; no file is written | Confirmed (test: "MCP servers are listed … connected or disconnected on request") |
+| Links | The documentation button opens a fixed `https://opencode.ai/docs/…` address through Desktop's `openExternal` | New in this pass. Confirmed: links are built from a constant root, and a test fails for any other address |
+| Rendering | Every value is rendered as text; no HTML from the server or files is inserted | Confirmed by reading the GUI code: no `innerHTML` |
+| Dependencies | One runtime dependency (`jsonc-parser` 3.3.1). The SDK packages are optional peers. Overrides lift `cross-spawn`, `glob`, `minimatch` and `tar` in the build tree past their advisories | `npm audit` and `npm audit --omit=dev`: 0 vulnerabilities on 7 December 2026 |
+| Release | Built on Linux from the lockfile with no install scripts; the committed bundle must be reproduced; the publish job runs no repository code and publishes the verified tarball by hash with a short-lived trusted-publishing token; actions pinned by commit | Confirmed by reading `.github/workflows/publish.yml`. Not yet run: the repository does not exist on GitHub until the owner approves |
+
+Known limits that remain are listed in [SECURITY.md](../SECURITY.md#known-limits).
+
