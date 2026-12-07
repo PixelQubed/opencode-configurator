@@ -7,7 +7,7 @@ the scripts refuse to start when another process holds one of its ports.
 
 | Resource | Reserved |
 | --- | --- |
-| Profile root | `P:\Git\tools\opencode-configurator\.qualification` (ignored by Git), used as `OPENCODE_DESKTOP_TEST_ROOT` |
+| Profile root | `.qualification` in the checkout (ignored by Git), used as `OPENCODE_DESKTOP_TEST_ROOT` |
 | Home, AppData, config, data, cache, state | Inside the profile root |
 | Headless server (`serve.ps1`) | `127.0.0.1:28990` |
 | Isolated Desktop's background service (`service.json`) | `127.0.0.1:28991` |

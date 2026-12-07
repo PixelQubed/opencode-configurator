@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — not yet released
+## 1.0.0 — 7 December 2026
 
 The first release. It needs OpenCode Desktop 2.4.5 or later.
 

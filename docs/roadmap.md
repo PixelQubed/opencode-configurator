@@ -1,6 +1,6 @@
 # Roadmap
 
-## 1.0.0 (not yet released)
+## 1.0.0 (7 December 2026)
 
 The first release. It edits all of OpenCode's configuration from one Settings page, with every change previewed and
 every save reversible. The Desktop plugin API it builds on is still marked experimental by OpenCode, so a new

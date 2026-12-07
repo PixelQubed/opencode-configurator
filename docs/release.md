@@ -14,7 +14,7 @@ The dist-tag follows the version: a version with a hyphen (`1.1.0-rc.1`) goes to
 
 ## One-time setup
 
-These steps are done once, by the owner, in this order. Nothing here has been done yet.
+These steps are done once, in this order.
 
 ### 1. The GitHub repository
 
