@@ -16,6 +16,9 @@ import { appliesFor } from "../src/core/applies"
 import { buildIndex, search } from "../src/core/search"
 import { applyMinimal, listSteps } from "../src/core/list-edit"
 import { parseJsonc } from "../src/shared/core/jsonc-edit"
+import { DOCS_ROOT, docsFor, noteFor, titleCase } from "../src/core/descriptions"
+import { choiceOf, humanise, keyOf, optionLabel } from "../src/gui/format"
+import type { JsonSchema } from "../src/shared/core/options"
 
 const fixture = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "openapi-config-2.4.5.json"), "utf8"))
 
@@ -28,6 +31,106 @@ describe("shared modules", () => {
       const actual = createHash("sha256").update(text).digest("hex")
       expect({ file, hash: actual }).toEqual({ file, hash })
     }
+  })
+})
+
+describe("descriptions, examples and documentation links", () => {
+  const schema = configSchema(fixture, "2.4.5")
+  /** Every setting of the schema: properties, through collections, lists and alternatives. */
+  const settings = (node: JsonSchema, path: string[], out: { path: string; schema: JsonSchema }[]) => {
+    for (const form of [node, ...((node.anyOf ?? node.oneOf ?? []) as JsonSchema[])]) {
+      for (const [key, child] of Object.entries(form.properties ?? {})) {
+        out.push({ path: [...path, key].join("."), schema: child })
+        settings(child, [...path, key], out)
+      }
+      if (form.additionalProperties && typeof form.additionalProperties === "object") settings(form.additionalProperties, [...path, "*"], out)
+      if (form.items) settings(form.items, path, out)
+    }
+    return out
+  }
+  const all = settings(schema.root, [], [])
+
+  test("every 2.4.5 setting has a description", () => {
+    expect(all.length).toBeGreaterThan(250)
+    expect(all.filter((item) => !item.schema.description?.trim()).map((item) => item.path)).toEqual([])
+  })
+  test("descriptions are sentences in UK English", () => {
+    for (const { path, schema: node } of all) {
+      const text = node.description!
+      expect({ path, capital: /^[A-Z$"{0-9]/.test(text), stop: /[.)]$/.test(text) }).toEqual({ path, capital: true, stop: true })
+      // "initialize" is left out: OpenCode's own description of `protocol` names the MCP initialize handshake.
+      expect({ path, us: /\b(color|behavior|organization|authorization server|initialized)\b/.test(text) }).toEqual({ path, us: false })
+    }
+  })
+  test("documentation links point at opencode.ai pages, and only where the documentation covers the setting", () => {
+    const links = all.map((item) => item.schema["x-cfg-docs"]).filter((url): url is string => typeof url === "string")
+    expect(links.length).toBeGreaterThan(150)
+    for (const url of links) expect(url.startsWith(DOCS_ROOT)).toBe(true)
+    expect(docsFor(["agents", "build", "steps"])).toBe(`${DOCS_ROOT}agents/#steps`)
+    expect(docsFor(["agents", "build", "permissions"])).toBe(`${DOCS_ROOT}permissions/`)
+    expect(docsFor(["experimental", "subagent_depth"])).toBe(`${DOCS_ROOT}config/#subagent-depth`)
+    expect(docsFor(["lsp"])).toBeUndefined()
+  })
+  test("a description the server publishes wins over the table's", () => {
+    const protocol = schemaAt(schema.root, ["mcp", "servers", "x", "protocol"])
+    expect(protocol?.description).toContain("probes for the 2026-07-28 revision")
+    expect(protocol?.["x-cfg-labels"]).toEqual({ auto: "Automatic", legacy: "Legacy" })
+  })
+  test("typed settings carry an example; endings match anywhere", () => {
+    expect(schemaAt(schema.root, ["timezone"])?.examples).toEqual(["Europe/London"])
+    expect(noteFor(["agents", "*", "model", "providerID"])?.t).toBe("Provider ID")
+    expect(noteFor(["providers", "*", "models", "*", "cost", "cache", "read"])?.e).toBe("0.3")
+  })
+})
+
+describe("labels", () => {
+  test("keys read as words, with names and acronyms spelt their way", () => {
+    expect(humanise("full_codemode")).toBe("Full Code Mode")
+    expect(humanise("opencode_api")).toBe("OpenCode API")
+    expect(humanise("headerTimeout")).toBe("Header Timeout")
+    expect(humanise("redirect_uri")).toBe("Redirect URI")
+    expect(humanise("websearch")).toBe("Web Search")
+  })
+  test("every setting's name is in title case; short joining words stay lower case", () => {
+    expect(titleCase("Time zone")).toBe("Time Zone")
+    expect(titleCase("Files the server reads")).toBe("Files the Server Reads")
+    expect(titleCase("Skills, commands and plugins")).toBe("Skills, Commands and Plugins")
+    expect(titleCase("Built-in servers")).toBe("Built-in Servers")
+    expect(titleCase("Full-text index")).toBe("Full-Text Index")
+    expect(titleCase("of the")).toBe("Of The")
+    expect(titleCase("MCP skills")).toBe("MCP Skills")
+    expect(titleCase("OAuth client ID")).toBe("OAuth Client ID")
+    const schema = configSchema(fixture, "2.4.5")
+    expect(schemaAt(schema.root, ["timezone"])?.title).toBe("Time Zone")
+    const lower: string[] = []
+    const visit = (node: JsonSchema | undefined, path: string[]) => {
+      if (!node || typeof node !== "object") return
+      for (const [key, child] of Object.entries(node.properties ?? {})) {
+        const title = (child as JsonSchema).title
+        if (typeof title === "string" && titleCase(title) !== title) lower.push(`${[...path, key].join(".")}: ${title}`)
+        visit(child as JsonSchema, [...path, key])
+      }
+      if (node.additionalProperties && typeof node.additionalProperties === "object") visit(node.additionalProperties as JsonSchema, [...path, "*"])
+      for (const item of [...(node.anyOf ?? []), ...(node.oneOf ?? [])]) visit(item as JsonSchema, path)
+      if (node.items && typeof node.items === "object") visit(node.items as JsonSchema, path)
+    }
+    visit(schema.root, [])
+    expect(lower).toEqual([])
+  })
+  test("plain option values gain a capital; identifiers stay as written", () => {
+    expect(optionLabel("manual")).toBe("Manual")
+    expect(optionLabel("auto", { auto: "Install automatically" })).toBe("Install automatically")
+    expect(optionLabel("max_tokens")).toBe("max_tokens")
+    expect(optionLabel("provider.use")).toBe("provider.use")
+    expect(optionLabel("2026-07-28")).toBe("2026-07-28")
+  })
+  test("the app's select only ever sees position keys", () => {
+    // OpenCode 2.4.5 builds [data-key="<value>"] without escaping: a quotation mark or a backslash in a value throws.
+    const options = [{ value: '"manual"', label: "Manual" }, { value: "C:\\Users\\a\\opencode.json", label: "opencode.json" }]
+    const keys = options.map((_, index) => keyOf(index))
+    expect(keys.every((key) => /^o\d+$/.test(key))).toBe(true)
+    expect(choiceOf(options, keys[1]!)?.value).toBe("C:\\Users\\a\\opencode.json")
+    expect(choiceOf(options, '"manual"')).toBeUndefined()
   })
 })
 
@@ -278,9 +381,9 @@ describe("labels", () => {
     const { humanise } = await import("../src/gui/format")
     expect(humanise("mcp")).toBe("MCP")
     expect(humanise("url")).toBe("URL")
-    expect(humanise("tool_output")).toBe("Tool output")
-    expect(humanise("pruneNotificationType")).toBe("Prune notification type")
-    expect(humanise("lspServers")).toBe("LSP servers")
+    expect(humanise("tool_output")).toBe("Tool Output")
+    expect(humanise("pruneNotificationType")).toBe("Prune Notification Type")
+    expect(humanise("lspServers")).toBe("LSP Servers")
   })
 })
 

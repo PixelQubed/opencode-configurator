@@ -16,7 +16,8 @@ import { alternatives, discriminator } from "../core/schema"
 import { type Issue, type Json, type JsonObject, type JsonSchema, MASK, isSecret, validate } from "../shared/core/options"
 import { fieldKind, hiddenProperty, parseMixed, pointer, same } from "../shared/gui/option-fields"
 import type { Snapshot, McpActionResult } from "../types"
-import { type Origin, describe, humanise, show } from "./format"
+import { type Origin, describe, humanise, optionLabel, show } from "./format"
+import { Select } from "./select"
 import { ModelPicker, isModelSchema } from "./models"
 import { AgentFacts, McpControls, McpStatusTag, ModelFacts } from "./catalogue"
 import { type RuleSource, RulesEditor, isRulesSchema } from "./rules"
@@ -63,6 +64,18 @@ export interface FieldProps {
 const isObject = (value: Json | undefined): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value)
 const typeOf = (schema: JsonSchema) => (Array.isArray(schema.type) ? schema.type.filter((item) => item !== "null") : schema.type ? [schema.type] : [])
 const sentence = (text: string) => (/[.!?:)]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
+
+/** A typical value for a typed setting (`examples` in its schema), shown under it and as its placeholder. */
+export const exampleOf = (schema: JsonSchema | undefined): string | undefined => {
+  const first = Array.isArray(schema?.examples) ? schema!.examples[0] : undefined
+  return typeof first === "string" || typeof first === "number" ? String(first) : undefined
+}
+
+/** The opencode.ai page that documents a setting, when there is one. */
+const docsOf = (schema: JsonSchema): string | undefined => {
+  const url = schema["x-cfg-docs"]
+  return typeof url === "string" && url.startsWith("https://opencode.ai/docs/") ? url : undefined
+}
 
 /** A copy of an object with one key set, or removed when `value` is undefined. */
 export function withKey(object: Json | undefined, key: string, value: Json | undefined): JsonObject {
@@ -179,29 +192,44 @@ function Shell(props: FieldProps & { control: JSX.Element; wide?: boolean; group
     <div class={props.group ? "cfg-group" : "cfg-row"} data-cfg-path={at()} data-wide={props.wide ? "" : undefined} data-changed={changed() ? "" : undefined}>
       <div class={props.group ? "cfg-group-head" : "cfg-row-text"}>
         <label class="cfg-label" for={props.labelFor}>
-          {label()}
-          <Show when={props.required}>
-            <span class="cfg-tag" data-tone="warn">{t("field.required")}</span>
+          {/* The setting's key in the file and where its value comes from are the title's own tooltip; a click opens
+              the full inspection. */}
+          <Show when={origin() || key()} fallback={label()}>
+            <TitleTip t={t} ui={ui} text={label()} name={key()} origin={origin()} schema={props.schema} path={props.path} onInspect={origin() && props.env.inspect ? () => props.env.inspect!(props.path, props.schema, label()) : undefined} />
           </Show>
-          <Show when={origin()}>{(found) => <OriginTag t={t} ui={ui} origin={found()} schema={props.schema} path={props.path} onInspect={props.env.inspect ? () => props.env.inspect!(props.path, props.schema, label()) : undefined} />}</Show>
-          <Show when={changed()}>
-            <ui.Tooltip value={t("state.modified.help")}>
-              <span class="cfg-tag" data-tone="accent" tabIndex={0} aria-label={t("state.modified.help")}>{t("state.modified")}</span>
-            </ui.Tooltip>
+          <Show when={!props.inList && docsOf(props.schema)}>
+            {(url) => (
+              <ui.Tooltip value={t("field.docs.tip")}>
+                <span class="cfg-docs">
+                  <ui.IconButton icon="help" size="small" variant="ghost-muted" label={t("field.docs", { name: label() })} onClick={(event) => (event.preventDefault(), props.env.ctx.system.openExternal(url()))} />
+                </span>
+              </ui.Tooltip>
+            )}
           </Show>
+          {/* Shown while the pointer is over the setting or focus is inside it (styles.ts). */}
+          <span class="cfg-tags">
+            <Show when={props.required}>
+              <span class="cfg-tag" data-tone="warn">{t("field.required")}</span>
+            </Show>
+            <Show when={changed()}>
+              <ui.Tooltip value={t("state.modified.help")}>
+                <span class="cfg-tag" data-tone="accent" tabIndex={0} aria-label={t("state.modified.help")}>{t("state.modified")}</span>
+              </ui.Tooltip>
+            </Show>
+          </span>
         </label>
         <Show when={help()}>
           <span class="cfg-help">{help()}</span>
         </Show>
-        {/* The setting's own name in the file, then where its value comes from when that is not this file. */}
-        <Show when={key() || origin()}>
-          <span class="cfg-meta">
-            <Show when={key()}>
-              <span class="cfg-mono">{key()}</span>
-            </Show>
-            <Show when={origin()}>{(found) => <OriginNote t={t} origin={found()} />}</Show>
-          </span>
+        <Show when={!props.group && exampleOf(props.schema) && (typeof props.schema["x-cfg-key"] === "string" ? `${props.schema["x-cfg-key"]}: ${exampleOf(props.schema)}` : exampleOf(props.schema))}>
+          {(example) => (
+            <span class="cfg-help cfg-example">
+              {t("field.example")} <code class="cfg-mono">{example()}</code>
+            </span>
+          )}
         </Show>
+        {/* Where the value comes from when that is not this file (the key itself is in the title's tooltip). */}
+        <Show when={origin()}>{(found) => <OriginNote t={t} origin={found()} />}</Show>
         <Show when={props.value === MASK}>
           <span class="cfg-help">{t("field.hidden")}</span>
         </Show>
@@ -268,21 +296,37 @@ export function storyOf(t: T, o: Origin, schema: JsonSchema, path: readonly stri
   return parts.join(" ")
 }
 
-/** Where the value comes from: a tag with the whole story in its tooltip, opening the inspection when the page offers it. */
-function OriginTag(props: { t: T; ui: Context["ui"]; origin: Origin; schema: JsonSchema; path: readonly string[]; onInspect?: () => void }) {
-  const badge = () => badgeOf(props.origin, props.schema)
-  const tone = () => ({ default: undefined, unset: undefined, configured: "info", overridden: "warn", inherited: "accent", adds: "info", elsewhere: "warn" } as const)[badge()]
-  const story = () => storyOf(props.t, props.origin, props.schema, props.path)
-  const label = () => props.t(`state.${badge()}`)
+/**
+ * A setting's title, with a small box on hover or focus: its key as written in the file, then where its value comes
+ * from (the state, such as "Configured" or "Inherited", over the whole story). A click opens the inspection where the
+ * page offers it.
+ */
+function TitleTip(props: { t: T; ui: Context["ui"]; text: string; name?: string; origin?: Origin; schema: JsonSchema; path: readonly string[]; onInspect?: () => void }) {
+  const badge = () => (props.origin ? badgeOf(props.origin, props.schema) : undefined)
+  const tone = () => (badge() ? ({ default: undefined, unset: undefined, configured: "info", overridden: "warn", inherited: "accent", adds: "info", elsewhere: "warn" } as const)[badge()!] : undefined)
+  const story = () => (props.origin ? storyOf(props.t, props.origin, props.schema, props.path) : "")
+  const state = () => (badge() ? props.t(`state.${badge()}`) : "")
+  const tip = () => (
+    <span class="cfg-tip">
+      <Show when={props.name}>
+        <code class="cfg-mono cfg-tip-key">{props.name}</code>
+      </Show>
+      <Show when={state()}>
+        <span class="cfg-tip-state" data-tone={tone()}>{state()}</span>
+        <span>{story()}</span>
+      </Show>
+    </span>
+  )
+  const spoken = () => [props.text, props.name, state(), props.onInspect ? props.t("state.inspect") : story()].filter(Boolean).join(". ")
   return (
-    <props.ui.Tooltip value={story()}>
+    <props.ui.Tooltip value={tip()}>
       {props.onInspect ? (
-        <button type="button" class="cfg-tag" data-action="" data-tone={tone()} aria-haspopup="dialog" aria-label={`${label()}. ${props.t("state.inspect")}`} onClick={props.onInspect}>
-          {label()}
+        <button type="button" class="cfg-title" data-action="" aria-haspopup="dialog" aria-label={spoken()} onClick={(event) => (event.preventDefault(), props.onInspect!())}>
+          {props.text}
         </button>
       ) : (
-        <span class="cfg-tag" data-tone={tone()} tabIndex={0} aria-label={story()}>
-          {label()}
+        <span class="cfg-title" tabIndex={0} aria-label={spoken()}>
+          {props.text}
         </span>
       )}
     </props.ui.Tooltip>
@@ -320,7 +364,8 @@ function Row(props: FieldProps & { kind: Kind }) {
     const origin = props.inList ? undefined : props.env.origin(props.path)
     return origin?.effective !== undefined && props.value === undefined ? origin.effective : props.schema.default
   }
-  const placeholder = () => (fallback() !== undefined ? show(fallback()) : t("field.unset"))
+  /** The value that applies when there is one; otherwise an example of what to type. */
+  const placeholder = () => (fallback() !== undefined ? show(fallback()) : exampleOf(props.schema) ? t("field.placeholder", { value: exampleOf(props.schema) }) : t("field.unset"))
   const secret = () => isSecret(props.name, props.schema)
   const set = props.onChange
 
@@ -329,12 +374,13 @@ function Row(props: FieldProps & { kind: Kind }) {
       case "boolean":
         return <ui.Switch label={label()} hideLabel checked={props.value === undefined ? fallback() === true : props.value === true} onChange={(next) => set(next)} />
       case "enum": {
-        const options = (props.schema.enum ?? []).map((option) => ({ value: JSON.stringify(option), label: String(option) }))
+        const options = (props.schema.enum ?? []).map((option) => ({ value: JSON.stringify(option), label: optionLabel(option, props.schema["x-cfg-labels"]) }))
         return (
-          <ui.Select
+          <Select
+            ui={ui}
             label={label()}
             value={props.value === undefined ? undefined : JSON.stringify(props.value)}
-            placeholder={fallback() !== undefined ? `${t("field.unset")} (${show(fallback())})` : t("field.unset")}
+            placeholder={fallback() !== undefined ? `${t("field.unset")} (${optionLabel(fallback(), props.schema["x-cfg-labels"])})` : t("field.unset")}
             options={options}
             invalid={invalid()}
             onChange={(next) => set(JSON.parse(next) as Json)}
@@ -383,7 +429,7 @@ function Row(props: FieldProps & { kind: Kind }) {
       case "list":
         return (
           <Fold ctx={props.env.ctx} on={foldable()} count={Array.isArray(props.value) ? props.value.length : 0}>
-            <ListEditor ctx={props.env.ctx} id={id} label={label()} schema={props.schema.items!} value={Array.isArray(props.value) ? props.value : []} invalid={invalid()} set={(next) => set(next.length ? next : undefined)} />
+            <ListEditor ctx={props.env.ctx} id={id} label={label()} example={exampleOf(props.schema)} schema={props.schema.items!} value={Array.isArray(props.value) ? props.value : []} invalid={invalid()} set={(next) => set(next.length ? next : undefined)} />
           </Fold>
         )
       case "map":
@@ -393,6 +439,8 @@ function Row(props: FieldProps & { kind: Kind }) {
             ctx={props.env.ctx}
             id={id}
             label={label()}
+            example={exampleOf(props.schema)}
+            keyExample={typeof props.schema["x-cfg-key"] === "string" ? props.schema["x-cfg-key"] : undefined}
             schema={props.schema.additionalProperties as JsonSchema}
             value={isObject(props.value) ? props.value : {}}
             invalid={invalid()}
@@ -407,17 +455,18 @@ function Row(props: FieldProps & { kind: Kind }) {
       case "agent": {
         const agents = () => (props.env.snapshot()?.agents ?? []).filter((agent) => agent.mode !== "subagent" && !agent.hidden)
         const options = () => {
-          const list = agents().map((agent) => ({ value: agent.id, label: agent.name === agent.id ? agent.id : `${agent.name} (${agent.id})` }))
+          // "Build", not "Build (build)": the ID is shown only when the name says something else.
+          const list = agents().map((agent) => ({ value: agent.id, label: agent.name.toLowerCase() === agent.id.toLowerCase() ? optionLabel(agent.name) : `${agent.name} (${agent.id})` }))
           return typeof props.value === "string" && !list.some((item) => item.value === props.value) ? [...list, { value: props.value, label: props.value }] : list
         }
-        return <ui.Select label={label()} value={typeof props.value === "string" ? props.value : undefined} placeholder={`${t("agent.none")}${fallback() !== undefined ? ` (${show(fallback())})` : ""}`} options={options()} onChange={(next) => set(next)} />
+        return <Select ui={ui} label={label()} value={typeof props.value === "string" ? props.value : undefined} placeholder={`${t("agent.none")}${fallback() !== undefined ? ` (${show(fallback())})` : ""}`} options={options()} onChange={(next) => set(next)} />
       }
       case "shell": {
         const options = () => {
           const list = (props.env.snapshot()?.shells ?? []).map((shell) => ({ value: shell.name, label: shell.acceptable ? `${shell.name} — ${shell.path}` : `${shell.name} (${t("shell.unusable")})` }))
           return typeof props.value === "string" && !list.some((item) => item.value === props.value) ? [...list, { value: props.value, label: props.value }] : list
         }
-        return <ui.Select label={label()} value={typeof props.value === "string" ? props.value : undefined} placeholder={`${t("shell.default")}${fallback() !== undefined ? ` (${show(fallback())})` : ""}`} options={options()} onChange={(next) => set(next)} />
+        return <Select ui={ui} label={label()} value={typeof props.value === "string" ? props.value : undefined} placeholder={`${t("shell.default")}${fallback() !== undefined ? ` (${show(fallback())})` : ""}`} options={options()} onChange={(next) => set(next)} />
       }
       default:
         return <JsonField ctx={props.env.ctx} label={label()} value={props.value} set={set} />
@@ -551,7 +600,9 @@ function Collection(props: FieldProps) {
   }
   const summary = (value: Json) => {
     if (!isObject(value)) return show(value, 60)
-    const parts = ["type", "mode", "model", "description", "command", "url", "template"].filter((key) => value[key] !== undefined).map((key) => show(value[key], 40))
+    const parts = ["type", "mode", "model", "description", "command", "url", "template"]
+      .filter((key) => value[key] !== undefined)
+      .map((key) => (key === "type" || key === "mode" ? optionLabel(value[key], item().properties?.[key]?.["x-cfg-labels"]) : show(value[key], 40)))
     return parts.join(" · ")
   }
   const control = (
@@ -608,7 +659,7 @@ function Collection(props: FieldProps) {
           class="cfg-input cfg-mono"
           list={listId}
           value={name()}
-          placeholder={t("field.mapNew")}
+          placeholder={typeof props.schema["x-cfg-key"] === "string" ? t("field.mapNew.example", { value: props.schema["x-cfg-key"] }) : t("field.mapNew")}
           aria-label={t("field.mapNew")}
           onInput={(event) => setName(event.currentTarget.value)}
           onKeyDown={(event) => event.key === "Enter" && add()}
@@ -695,7 +746,7 @@ function Items(props: FieldProps) {
 function formLabel(t: T, schema: JsonSchema, index: number): string {
   const kind = fieldKind(schema)
   if (kind === "boolean" || (kind === "enum" && schema.enum?.every((item) => typeof item === "boolean"))) return t("field.variant.boolean")
-  if (kind === "enum" && schema.enum?.length === 1) return String(schema.enum[0])
+  if (kind === "enum" && schema.enum?.length === 1) return optionLabel(schema.enum[0], schema["x-cfg-labels"])
   if (kind === "string" || kind === "enum") return t("field.variant.string")
   if (kind === "number" || kind === "integer") return t("field.variant.number")
   if (kind === "list" || typeOf(schema)[0] === "array") return t("field.variant.list")
@@ -733,7 +784,7 @@ function Union(props: FieldProps) {
   const label = () => props.label ?? props.schema.title ?? humanise(props.name)
   const choices = () =>
     tagged()
-      ? tagged()!.options.map((option) => ({ value: String(options().indexOf(option.schema)), label: option.value }))
+      ? tagged()!.options.map((option) => ({ value: String(options().indexOf(option.schema)), label: optionLabel(option.value, option.schema.properties?.[tagged()!.key]?.["x-cfg-labels"]) }))
       : options().map((option, at) => ({ value: String(at), label: formLabel(t, option, at) }))
   const choose = (next: string) => {
     const chosen = options()[Number(next)]
@@ -741,7 +792,7 @@ function Union(props: FieldProps) {
     props.onChange(initial(chosen))
   }
   const hide = () => (tagged() ? new Set([tagged()!.key]) : undefined)
-  const select = () => <ui.Select label={`${label()}: ${t("field.variant")}`} value={index() >= 0 ? String(index()) : undefined} placeholder={t("field.unset")} options={choices()} onChange={choose} />
+  const select = () => <Select ui={ui} label={`${label()}: ${t("field.variant")}`} value={index() >= 0 ? String(index()) : undefined} placeholder={t("field.unset")} options={choices()} onChange={choose} />
   const control = (
     <div class="cfg-union">
       {/* Inside an entry the choice has no row of its own: give it one, named by the setting that tells the forms apart. */}
@@ -819,7 +870,7 @@ function scalarInput(kind: string, raw: string): Json {
 }
 
 /** A list of strings or numbers: one input per item, with add, remove and reorder. */
-function ListEditor(props: { ctx: Context; id: string; label: string; schema: JsonSchema; value: readonly Json[]; invalid: boolean; set: (value: Json[]) => void }) {
+function ListEditor(props: { ctx: Context; id: string; label: string; example?: string; schema: JsonSchema; value: readonly Json[]; invalid: boolean; set: (value: Json[]) => void }) {
   const ui = props.ctx.ui
   const t = props.ctx.t as T
   const kind = () => fieldKind(props.schema)
@@ -838,13 +889,14 @@ function ListEditor(props: { ctx: Context; id: string; label: string; schema: Js
             <Show
               when={kind() === "enum"}
               fallback={
-                <input class="cfg-input" value={String(item())} aria-label={t("field.item", { name: props.label, index: index + 1 })} aria-invalid={props.invalid} onChange={(event) => update(index, scalarInput(kind(), event.currentTarget.value))} />
+                <input class="cfg-input" value={String(item())} placeholder={props.example ? t("field.placeholder", { value: props.example }) : undefined} aria-label={t("field.item", { name: props.label, index: index + 1 })} aria-invalid={props.invalid} onChange={(event) => update(index, scalarInput(kind(), event.currentTarget.value))} />
               }
             >
-              <ui.Select
+              <Select
+                ui={ui}
                 label={t("field.item", { name: props.label, index: index + 1 })}
                 value={JSON.stringify(item())}
-                options={(props.schema.enum ?? []).map((option) => ({ value: JSON.stringify(option), label: String(option) }))}
+                options={(props.schema.enum ?? []).map((option) => ({ value: JSON.stringify(option), label: optionLabel(option, props.schema["x-cfg-labels"]) }))}
                 onChange={(next) => update(index, JSON.parse(next) as Json)}
               />
             </Show>
@@ -862,7 +914,7 @@ function ListEditor(props: { ctx: Context; id: string; label: string; schema: Js
 }
 
 /** Names mapped to simple values (headers, environment variables): one row per name. */
-function MapEditor(props: { ctx: Context; id: string; label: string; schema: JsonSchema; value: JsonObject; invalid: boolean; set: (value: JsonObject) => void }) {
+function MapEditor(props: { ctx: Context; id: string; label: string; example?: string; keyExample?: string; schema: JsonSchema; value: JsonObject; invalid: boolean; set: (value: JsonObject) => void }) {
   const ui = props.ctx.ui
   const t = props.ctx.t as T
   const kind = () => fieldKind(props.schema)
@@ -892,6 +944,7 @@ function MapEditor(props: { ctx: Context; id: string; label: string; schema: Jso
               class="cfg-input"
               type={item() === MASK ? "text" : isSecret(key(), props.schema) ? "password" : "text"}
               value={String(item())}
+              placeholder={props.example ? t("field.placeholder", { value: props.example }) : undefined}
               aria-label={t("field.mapValue", { name: props.label, key: key() })}
               aria-invalid={props.invalid}
               onChange={(event) => update(key(), scalarInput(kind(), event.currentTarget.value))}
@@ -902,7 +955,7 @@ function MapEditor(props: { ctx: Context; id: string; label: string; schema: Jso
         }}
       </Index>
       <div>
-        <input class="cfg-input cfg-mono" value={name()} placeholder={t("field.mapNew")} aria-label={t("field.mapKey", { name: props.label })} onInput={(event) => setName(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && add()} />
+        <input class="cfg-input cfg-mono" value={name()} placeholder={props.keyExample ? t("field.mapNew.example", { value: props.keyExample }) : t("field.mapNew")} aria-label={t("field.mapKey", { name: props.label })} onInput={(event) => setName(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && add()} />
         <ui.Button size="small" variant="ghost" icon="plus-small" disabled={!name().trim() || name().trim() in props.value} onClick={add}>
           {t("field.add")}
         </ui.Button>

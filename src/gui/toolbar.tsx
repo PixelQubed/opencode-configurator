@@ -7,6 +7,7 @@ import type { Context } from "@opencode/plugin/gui"
 import { type SettingEntry, search } from "../core/search"
 import type { LayerView, Snapshot } from "../types"
 import type { Model } from "./model"
+import { Select } from "./select"
 
 type T = (key: string, params?: Record<string, unknown>) => string
 
@@ -29,7 +30,11 @@ export function Toolbar(props: {
   const t = props.ctx.t as T
   const scopes = () => [
     { value: GLOBAL, label: t("scope.global") },
-    ...props.snapshot.projects.map((project) => ({ value: project.directory, label: t("scope.project", { name: project.directory }) })),
+    // A project by its folder's name; with its parent folder when another project has the same name.
+    ...props.snapshot.projects.map((project) => {
+      const twin = props.snapshot.projects.some((other) => other !== project && baseName(other.directory) === baseName(project.directory))
+      return { value: project.directory, label: t("scope.project", { name: twin ? lastTwo(project.directory) : baseName(project.directory) }) }
+    }),
   ]
   const editable = () => props.model.editable()
   /** A file's own name; with its folder when another editable file has the same name. */
@@ -64,7 +69,7 @@ export function Toolbar(props: {
     <div class="cfg-toolbar" role="toolbar" aria-label={t("toolbar.label")}>
       <div class="cfg-tb-group">
         <span class="cfg-tb-label">{t("scope.label")}</span>
-        <ui.Select label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
+        <Select ui={ui} placement="bottom-start" label={t("scope.label")} value={props.model.location() || GLOBAL} options={scopes()} onChange={(next) => props.model.setLocation(next === GLOBAL ? "" : next)} />
       </div>
       <div class="cfg-tb-group">
         <span class="cfg-tb-label">{t("file.short")}</span>
@@ -79,7 +84,7 @@ export function Toolbar(props: {
             </span>
           }
         >
-          <ui.Select label={t("file.label")} value={current()?.id} options={files()} onChange={(next) => props.model.choose(next)} />
+          <Select ui={ui} placement="bottom-start" label={t("file.label")} value={current()?.id} options={files()} onChange={(next) => props.model.choose(next)} />
         </ui.Tooltip>
         <Show when={menu().length > 0}>
           <ui.Menu label={t("file.actions")} items={menu()} />

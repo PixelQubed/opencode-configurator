@@ -2,18 +2,51 @@
  * Small pure helpers for the page: readable names for layers and keys, short value text, and where a value comes
  * from (provenance) with this window's unsaved draft in place of the saved file.
  */
+import { titleCase } from "../core/descriptions"
 import { type Provenance, provenance } from "../core/merge"
 import type { Json, JsonObject } from "../shared/core/options"
 import type { LayerView, Snapshot } from "../types"
 
 /** Words written in capitals in a label. */
-const ACRONYMS = new Set(["mcp", "lsp", "url", "uri", "api", "id", "json", "jsonc", "http", "https", "sse", "tui", "ui", "llm", "cli", "env", "ssh", "oauth"])
+const ACRONYMS = new Set(["mcp", "lsp", "url", "uri", "api", "id", "json", "jsonc", "http", "https", "sse", "tui", "ui", "llm", "cli", "env", "ssh", "pem", "tls", "ttl", "cors", "fts", "vm", "ai", "pdf"])
+/** Words with a spelling of their own. */
+const NAMES: Readonly<Record<string, string>> = { oauth: "OAuth", codemode: "Code Mode", opencode: "OpenCode", sqlite: "SQLite", github: "GitHub", websearch: "web search", websocket: "WebSocket" }
 
-/** `pruneNotificationType`, `tool_output` and `mcp` read "Prune notification type", "Tool output" and "MCP". */
+/** `pruneNotificationType`, `tool_output` and `mcp` read "Prune Notification Type", "Tool Output" and "MCP". */
 export const humanise = (key: string) => {
-  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase()
-  const text = words.split(" ").map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word)).join(" ")
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  const words = key.replace(/^\$/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase()
+  const text = words
+    .split(" ")
+    .map((word) => NAMES[word] ?? (ACRONYMS.has(word) ? word.toUpperCase() : word))
+    .join(" ")
+  return titleCase(text)
+}
+
+/**
+ * How an option of a list of choices reads: the schema's own label for it, a plain word with a capital (`manual`
+ * reads "Manual"), and anything that looks like an identifier (`max_tokens`, `provider.use`, `2026-07-28`) as it is.
+ * Only the label changes: the value written is the option itself.
+ */
+export function optionLabel(value: unknown, labels?: unknown): string {
+  const key = String(value)
+  const own = labels && typeof labels === "object" ? (labels as Record<string, unknown>)[key] : undefined
+  if (typeof own === "string") return own
+  return /^[a-z]+$/.test(key) ? key.charAt(0).toUpperCase() + key.slice(1) : key
+}
+
+/** One option of a select (see select.tsx). */
+export interface Choice<T extends string> {
+  readonly value: T
+  readonly label: string
+}
+
+/** The key the app's select is given for an option, by position: never the option's own value. */
+export const keyOf = (index: number) => `o${index}`
+
+/** The option a key from the app's select stands for. */
+export function choiceOf<T extends string>(options: readonly Choice<T>[], key: string): Choice<T> | undefined {
+  const match = /^o(\d+)$/.exec(key)
+  return match ? options[Number(match[1])] : undefined
 }
 
 /** A value as one short line. */

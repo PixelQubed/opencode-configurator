@@ -21,6 +21,7 @@ const locale = (ctx: Context) => {
 
 /** 200000 reads "200K" in English. */
 export const tokens = (ctx: Context, value: number) => new Intl.NumberFormat(locale(ctx), { notation: "compact", maximumFractionDigits: 1 }).format(value)
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const price = (ctx: Context, value: number) => new Intl.NumberFormat(locale(ctx), { style: "currency", currency: "USD", maximumFractionDigits: value < 1 ? 3 : 2 }).format(value)
 
 /** A model's facts as short phrases: limits, price, capabilities, variants and status. */
@@ -65,7 +66,7 @@ export function AgentFacts(props: { ctx: Context; agent: AgentView | undefined }
   const t = props.ctx.t as T
   const facts = (agent: AgentView) =>
     [
-      t("agent.fact.mode", { mode: agent.mode }),
+      ["primary", "subagent", "all"].includes(agent.mode) ? t(`agent.fact.mode.${agent.mode}`) : t("agent.fact.mode", { mode: agent.mode }),
       agent.model ? t("agent.fact.model", { model: `${agent.model.providerID}/${agent.model.id}${agent.model.variant ? `#${agent.model.variant}` : ""}` }) : "",
       props.ctx.plural("agent.fact.rules", agent.permissions.length),
       agent.hidden ? t("agent.fact.hidden") : "",
@@ -140,7 +141,8 @@ export function ModelCatalogue(props: {
                       <Show when={chosen(model)}>
                         <span class="cfg-tag" data-tone="info">{t("catalogue.current")}</span>
                       </Show>
-                      <span class="cfg-help cfg-facts">{modelFacts(props.ctx, model).join(" · ")}</span>
+                      {/* A line of its own, so it starts with a capital. */}
+                      <span class="cfg-help cfg-facts">{capitalise(modelFacts(props.ctx, model).join(" · "))}</span>
                       <Show when={props.choose}>
                         <span class="cfg-model-actions" role="group" aria-label={t("catalogue.use.group", { model: model.name })}>
                           <ui.Button size="small" variant="ghost" disabled={chosen(model) && !variant(model)} onClick={() => pick(model)}>

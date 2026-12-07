@@ -8,6 +8,8 @@ import type { Context } from "@opencode/plugin/gui"
 import { type AvailableModel, availability, formatModel, parseModel } from "../core/models"
 import { alternatives } from "../core/schema"
 import { ModelFacts } from "./catalogue"
+import { optionLabel } from "./format"
+import { Select } from "./select"
 import type { Json, JsonSchema } from "../shared/core/options"
 
 type T = (key: string, params?: Record<string, unknown>) => string
@@ -47,7 +49,7 @@ export function ModelPicker(props: { ctx: Context; label: string; value: Json | 
   const variants = () => {
     const list = chosen()?.variants ?? []
     const value = ref()?.variant
-    return [{ value: NO_VARIANT, label: t("model.noVariant") }, ...list.map((item) => ({ value: item, label: item })), ...(value && !list.includes(value) ? [{ value, label: `${value} ⚠` }] : [])]
+    return [{ value: NO_VARIANT, label: t("model.noVariant") }, ...list.map((item) => ({ value: item, label: optionLabel(item) })), ...(value && !list.includes(value) ? [{ value, label: `${value} ⚠` }] : [])]
   }
   const setVariant = (variant: string) => {
     const value = ref()
@@ -67,9 +69,9 @@ export function ModelPicker(props: { ctx: Context; label: string; value: Json | 
           when={!typing() && props.models.length > 0}
           fallback={<input class="cfg-input cfg-mono" spellcheck={false} value={text()} placeholder="provider/model#variant" aria-label={t("model.text")} onChange={(event) => typed(event.currentTarget.value)} />}
         >
-          <ui.Select label={props.label} value={current()} placeholder={t("model.choose")} options={options()} invalid={state() !== "available"} onChange={pick} />
+          <Select ui={ui} label={props.label} value={current()} placeholder={t("model.choose")} options={options()} invalid={state() !== "available"} onChange={pick} />
           <Show when={ref() && (chosen()?.variants.length || ref()!.variant)}>
-            <ui.Select label={t("model.variant")} value={ref()?.variant ?? NO_VARIANT} options={variants()} invalid={state() === "unknown-variant"} onChange={setVariant} />
+            <Select ui={ui} label={t("model.variant")} value={ref()?.variant ?? NO_VARIANT} options={variants()} invalid={state() === "unknown-variant"} onChange={setVariant} />
           </Show>
         </Show>
         <ui.Tooltip value={typing() ? t("model.list") : t("model.text")}>

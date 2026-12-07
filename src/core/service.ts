@@ -12,12 +12,12 @@ export const SERVICE_SCHEMA: JsonSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
-    hostname: { type: "string", title: "Host name", description: "The address the background server listens on. Loopback (127.0.0.1) keeps it on this machine." },
+    hostname: { type: "string", title: "Host Name", description: "The address the background server listens on. Loopback (127.0.0.1) keeps it on this machine." },
     port: { type: "integer", title: "Port", minimum: 1, maximum: 65535, description: "The port the background server listens on." },
     password: { type: "string", title: "Password", writeOnly: true, description: "The password clients must send. Without one the server makes its own when it starts." },
-    cors: { type: "array", title: "Allowed CORS origins", items: { type: "string" }, description: "Extra browser origins allowed to call the server." },
-    env: { type: "object", title: "Environment variables", additionalProperties: { type: "string", writeOnly: true }, description: "Variables the background server starts with. Values are treated as credentials." },
+    cors: { type: "array", title: "Allowed CORS Origins", items: { type: "string" }, description: "Extra browser origins allowed to call the server." },
+    env: { type: "object", title: "Environment Variables", additionalProperties: { type: "string", writeOnly: true }, description: "Variables the background server starts with. Values are treated as credentials." },
     disabled: { type: "boolean", title: "Disabled", description: "Stops clients from starting the background server." },
-    remote: { type: "object", title: "Remote route", additionalProperties: false, properties: { route: { type: "string" } }, required: ["route"], description: "Reach this server through a remote route." },
+    remote: { type: "object", title: "Remote Route", additionalProperties: false, properties: { route: { type: "string" } }, required: ["route"], description: "Reach this server through a remote route." },
   },
 }

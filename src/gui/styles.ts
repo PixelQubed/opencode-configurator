@@ -97,30 +97,60 @@ export const styles = `
 .cfg-rows { display: flex; flex-direction: column; min-width: 0; }
 .cfg-card > * + *, .cfg-rows > * + * { border-top: 0.5px solid ${border}; }
 .cfg-pad > * + * { border-top: 0; }
-.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; padding-block: 16px; flex-wrap: wrap; min-width: 0; }
-.cfg-row-text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding-block: 18px; flex-wrap: wrap; min-width: 0; }
+.cfg-row-text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cfg-row-control { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; max-width: 100%; min-width: 0; justify-content: flex-end; }
 .cfg-row-control > .cfg-input { flex: 0 1 280px; width: 280px; }
+/* Inside a box the row is narrower: a smaller input leaves the description a readable column. */
+.cfg-group .cfg-row-control > .cfg-input, .cfg-entry-body .cfg-row-control > .cfg-input { flex-basis: 240px; width: 240px; }
 .cfg-row[data-wide] { align-items: flex-start; }
 .cfg-row[data-wide] > .cfg-row-control { flex: 1 1 100%; justify-content: flex-start; align-items: flex-start; }
 .cfg-row[data-wide] > .cfg-row-control > :first-child { flex: 1 1 auto; min-width: 0; }
+/* A union showing only its form choice is one drop-down: it sits at the end of the row, as any other. */
+.cfg-row[data-wide]:has(> .cfg-row-control > .cfg-union > :only-child) { align-items: center; }
+.cfg-row[data-wide] > .cfg-row-control:has(> .cfg-union > :only-child) { flex: 0 1 auto; justify-content: flex-end; align-items: center; }
+.cfg-row[data-wide] > .cfg-row-control > .cfg-union:has(> :only-child) { flex: 0 1 auto; width: auto; }
 .cfg-reset { display: inline-flex; flex-shrink: 0; }
 .cfg-reset[data-idle] { visibility: hidden; }
 .cfg-row[data-changed] > .cfg-row-text > .cfg-label::after, .cfg-group[data-changed] > .cfg-group-head > .cfg-label::after {
   content: ""; width: 6px; height: 6px; border-radius: 999px; background: ${info};
 }
 /* An object with its own settings is a closed box: heading, a rule, then its rows. Boxes inside boxes step up a layer. */
-.cfg-group { display: flex; flex-direction: column; min-width: 0; margin-block: 12px; padding-inline: 16px; border-radius: 8px; background: ${layer2}; box-shadow: inset 0 0 0 1px ${border}; }
+.cfg-group { display: flex; flex-direction: column; min-width: 0; margin-block: 16px; padding-inline: 20px; border-radius: 8px; background: ${layer2}; box-shadow: inset 0 0 0 1px ${border}; }
 .cfg-group .cfg-group { background: ${layer3}; }
-.cfg-group-head { display: flex; flex-direction: column; gap: 4px; padding-block: 14px; }
-.cfg-group-body { min-width: 0; border-top: 0.5px solid ${border}; padding-bottom: 4px; }
+/* Inside, 20px at the sides and 18px above and below, as a card and its rows. Outside, a box at the start or end of its
+   container is 20px from that edge, as from the sides; between a box and a row, 16px. A box carries its own outline,
+   so neither it nor the row after it draws the list's divider. */
+.cfg-group-head { display: flex; flex-direction: column; gap: 6px; padding-block: 18px; }
+.cfg-group-body { min-width: 0; border-top: 0.5px solid ${border}; }
 .cfg-group-body > .cfg-rows > .cfg-row:first-child { border-top: 0; }
-.cfg-rows > .cfg-group, .cfg-rows > .cfg-group + * { border-top: 0; }
-.cfg-rows > .cfg-group:first-child { margin-top: 0; }
-.cfg-rows > .cfg-group:last-child { margin-bottom: 0; }
+.cfg-rows > .cfg-group, .cfg-rows > .cfg-group + *, .cfg-card > .cfg-group, .cfg-card > .cfg-group + * { border-top: 0; }
+.cfg-rows > .cfg-group:first-child { margin-top: 20px; }
+.cfg-rows > .cfg-group:last-child { margin-bottom: 20px; }
+.cfg-card > .cfg-group:first-child, .cfg-card > .cfg-rows:first-child > .cfg-group:first-child { margin-top: 20px; }
+.cfg-card > .cfg-group:last-child, .cfg-card > .cfg-rows:last-child > .cfg-group:last-child { margin-bottom: 20px; }
 .cfg-label { font-size: 13px; font-weight: 530; line-height: 16px; letter-spacing: -0.04px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--v2-text-text-base); }
 .cfg-heading { margin: 0; font-size: 13px; font-weight: 530; line-height: 16px; color: var(--v2-text-text-base); }
 .cfg-help { font-size: 13px; font-weight: 440; color: ${muted}; line-height: 20px; overflow-wrap: anywhere; margin: 0; }
+.cfg-example code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: ${layer2}; color: var(--v2-text-text-base); }
+.cfg-docs { display: inline-flex; margin-block: -4px; margin-inline-start: -2px; }
+/* The title carries where the value comes from as its tooltip (form.tsx): it reads as the title, with a dotted
+   underline on hover to say there is more. */
+.cfg-title { all: unset; cursor: help; border-radius: 3px; text-decoration: underline dotted transparent; text-underline-offset: 3px; }
+button.cfg-title { cursor: pointer; }
+.cfg-title:hover { text-decoration-color: ${muted}; }
+.cfg-title:focus-visible { outline: ${focus}; outline-offset: 2px; }
+.cfg-tip-key { font-size: 12px; opacity: 0.85; }
+.cfg-tip-state { font-weight: 600; }
+.cfg-tip-state[data-tone="info"] { color: ${info}; }
+.cfg-tip-state[data-tone="warn"] { color: ${warn}; }
+.cfg-tip-state[data-tone="accent"] { color: ${accent}; }
+/* A setting's other tags (Required, Modified) appear while the pointer is over its own box (a row, or a box's heading
+   and edges, not the settings nested inside it) or focus is inside it. Hidden, not removed, so nothing moves. */
+.cfg-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cfg-tags .cfg-tag { opacity: 0; transition: opacity 0.12s; }
+.cfg-row:is(:hover, :focus-within):not(:has(> .cfg-row-control :is(.cfg-row, .cfg-group):is(:hover, :focus-within))) > .cfg-row-text .cfg-tags .cfg-tag,
+.cfg-group:is(:hover, :focus-within):not(:has(> .cfg-group-body :is(:hover, :focus-within))) > .cfg-group-head .cfg-tags .cfg-tag { opacity: 1; }
 .cfg-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; line-height: 16px; color: ${muted}; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .cfg-origin { font-size: 12px; line-height: 16px; overflow-wrap: anywhere; color: ${muted}; }
 .cfg-origin[data-state="overridden"], .cfg-origin[data-state="elsewhere"] { color: ${warn}; }
@@ -153,8 +183,9 @@ export const styles = `
 .cfg-entry > summary:focus-visible { outline: ${focus}; outline-offset: -2px; border-radius: 8px; }
 .cfg-entry-name { font-weight: 530; font-size: 13px; }
 .cfg-entry-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cfg-entry-body { border-top: 0.5px solid ${border}; padding: 0 16px; }
+.cfg-entry-body { border-top: 0.5px solid ${border}; padding: 0 20px; }
 .cfg-entry-body > .cfg-rows > * + *, .cfg-entry-body > * + * { border-top: 0.5px solid ${border}; }
+.cfg-entry-body > .cfg-rows > .cfg-group, .cfg-entry-body > .cfg-rows > .cfg-group + * { border-top: 0; }
 .cfg-entry-body > .cfg-facts { padding-block: 12px; margin: 0; }
 .cfg-entry-body > .cfg-mcp { padding-block: 12px; margin: 0; }
 .cfg-entry-body > .cfg-effective { padding-block: 8px; }
@@ -166,9 +197,9 @@ export const styles = `
 .cfg-fold[open] > summary { margin-bottom: 4px; }
 .cfg-known { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
 .cfg-item { border-radius: 8px; box-shadow: inset 0 0 0 0.5px ${border}; padding-top: 6px; min-width: 0; }
-.cfg-item-head { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; }
-.cfg-item > .cfg-bare { padding: 0 16px 8px; }
-.cfg-union > .cfg-bare > .cfg-rows { box-shadow: inset 0 0 0 0.5px ${border}; border-radius: 8px; padding-inline: 16px; }
+.cfg-item-head { display: flex; align-items: center; gap: 4px; padding: 2px 8px 0 20px; }
+.cfg-item > .cfg-bare { padding: 0 20px 12px; }
+.cfg-union > .cfg-bare > .cfg-rows { box-shadow: inset 0 0 0 0.5px ${border}; border-radius: 8px; padding-inline: 20px; }
 .cfg-model-row { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .cfg-model-row > * { flex: 1 1 200px; min-width: 0; }
 .cfg-model-row > :last-child { flex: 0 0 auto; }
@@ -270,7 +301,7 @@ ${tone(".cfg-tag", "accent", accent)}
 .cfg-changes { margin: 0; padding: 0 0 0 14px; font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfg-entry > summary::before { transition: none; }
+  .cfg-entry > summary::before, .cfg-tags .cfg-tag { transition: none; }
   .cfg-page [data-cfg-flash] { animation: none; background: color-mix(in srgb, ${info} 14%, transparent); }
 }
 /* By the page's own width, not the window's: the settings sidebar takes part of the window. */

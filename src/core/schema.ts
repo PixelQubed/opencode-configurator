@@ -10,6 +10,7 @@
  * and `allOf` lists of plain objects are merged, so the validator and the form see ordinary JSON Schema.
  */
 import type { JsonSchema } from "../shared/core/options"
+import { annotate } from "./descriptions"
 
 export const ROOT_SCHEMA = "Config.InfoEncoded"
 
@@ -34,7 +35,8 @@ export function configSchema(document: unknown, version: string): ConfigSchema {
   const schemas = api?.components?.schemas
   if (!schemas || !isObject(schemas[ROOT_SCHEMA])) throw new Error(`the server's OpenAPI document has no ${ROOT_SCHEMA} schema`)
   const unresolved = new Set<string>()
-  const root = deref(schemas[ROOT_SCHEMA]!, schemas, [], unresolved)
+  // Names, descriptions, examples and documentation links the OpenAPI document leaves out (see descriptions.ts).
+  const root = annotate(deref(schemas[ROOT_SCHEMA]!, schemas, [], unresolved))
   return { root, version, unresolved: [...unresolved].sort() }
 }
 

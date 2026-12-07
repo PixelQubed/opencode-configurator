@@ -8,7 +8,8 @@ import { For, Index, Show, createMemo, createSignal, createUniqueId } from "soli
 import type { Context } from "@opencode/plugin/gui"
 import { EFFECTS, KNOWN_ACTIONS, type PermissionRule, evaluate, isRule, shadowed } from "../core/permissions"
 import type { Json, JsonSchema } from "../shared/core/options"
-import { layerName, layerValues } from "./format"
+import { humanise, layerName, layerValues, optionLabel } from "./format"
+import { Select } from "./select"
 import type { FormEnv } from "./form"
 import { JsonField } from "./form"
 
@@ -72,7 +73,8 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
   })
   return (
     <div class="cfg-rules">
-      <p class="cfg-help">{t("rules.intro")}</p>
+      {/* Policies have no Ask: nothing is asked about, and they are not joined per agent. */}
+      <p class="cfg-help">{effects().includes("ask") ? t("rules.intro") : t("rules.intro.policies")}</p>
       <Show when={props.value.length > 0}>
         <p class="cfg-effects" aria-label={t("rules.counts")}>
           <For each={["allow", "ask", "deny"] as const}>
@@ -108,10 +110,10 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
                     when={actions()}
                     fallback={<input class="cfg-input cfg-mono" list={listId} value={valid().action} aria-label={`${t("rules.action")} ${index + 1}`} onChange={(event) => setPart(index, "action", event.currentTarget.value.trim())} />}
                   >
-                    {(list) => <ui.Select label={`${t("rules.action")} ${index + 1}`} value={valid().action} options={list().map((value) => ({ value, label: value }))} onChange={(next) => setPart(index, "action", next)} />}
+                    {(list) => <Select ui={ui} label={`${t("rules.action")} ${index + 1}`} value={valid().action} options={list().map((value) => ({ value, label: value === "*" ? t("rules.action.any") : humanise(value) }))} onChange={(next) => setPart(index, "action", next)} />}
                   </Show>
-                  <input class="cfg-input cfg-mono" value={valid().resource} aria-label={`${t("rules.resource")} ${index + 1}`} onChange={(event) => setPart(index, "resource", event.currentTarget.value)} />
-                  <ui.Select label={`${t("rules.effect")} ${index + 1}`} value={valid().effect} options={effects().map((value) => ({ value, label: t(`effect.${value}`) }))} onChange={(next) => setPart(index, "effect", next)} />
+                  <input class="cfg-input cfg-mono" value={valid().resource} placeholder={t("rules.resource.example")} aria-label={`${t("rules.resource")} ${index + 1}`} onChange={(event) => setPart(index, "resource", event.currentTarget.value)} />
+                  <Select ui={ui} label={`${t("rules.effect")} ${index + 1}`} value={valid().effect} options={effects().map((value) => ({ value, label: t(`effect.${value}`) }))} onChange={(next) => setPart(index, "effect", next)} />
                 </>
               )}
             </Show>
@@ -201,7 +203,7 @@ export function RuleTester(props: { ctx: Context; agents: readonly { id: string;
     <div class="cfg-tester">
       <p class="cfg-help">{t("rules.tester.intro")}</p>
       <div class="cfg-tester-row">
-        <ui.Select label={t("rules.tester.agent")} value={chosen()?.id} options={props.agents.map((item) => ({ value: item.id, label: item.name }))} onChange={setAgent} />
+        <Select ui={ui} label={t("rules.tester.agent")} value={chosen()?.id} options={props.agents.map((item) => ({ value: item.id, label: optionLabel(item.name) }))} onChange={setAgent} />
         <input class="cfg-input cfg-mono" list={listId} value={action()} aria-label={t("rules.action")} placeholder={t("rules.action")} onInput={(event) => setAction(event.currentTarget.value)} />
         <input class="cfg-input cfg-mono" value={resource()} aria-label={t("rules.resource")} placeholder="git status" onInput={(event) => setResource(event.currentTarget.value)} />
         <datalist id={listId}>
