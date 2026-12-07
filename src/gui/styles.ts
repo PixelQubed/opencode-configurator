@@ -103,6 +103,11 @@ export const styles = `
 .cfg-row-control > .cfg-input { flex: 0 1 280px; width: 280px; }
 /* Inside a box the row is narrower: a smaller input leaves the description a readable column. */
 .cfg-group .cfg-row-control > .cfg-input, .cfg-entry-body .cfg-row-control > .cfg-input { flex-basis: 240px; width: 240px; }
+/* A text box grows with a long value (up to a limit) rather than cutting it off. */
+@supports (field-sizing: content) {
+  .cfg-row-control > input.cfg-input:not([type="number"]) { field-sizing: content; flex: 0 1 auto; width: auto; min-width: 280px; max-width: min(100%, 440px); }
+  :is(.cfg-group, .cfg-entry-body) .cfg-row-control > input.cfg-input:not([type="number"]) { min-width: 240px; }
+}
 .cfg-row[data-wide] { align-items: flex-start; position: relative; }
 /* A wide setting's undo sits beside its title, at the row's end, not after its editor. */
 .cfg-row[data-wide]:not(:has(> .cfg-row-control > .cfg-union > :only-child)) > .cfg-row-text { padding-inline-end: 32px; }
@@ -135,6 +140,8 @@ export const styles = `
 .cfg-label { font-size: 13px; font-weight: 530; line-height: 16px; letter-spacing: -0.04px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--v2-text-text-base); }
 .cfg-heading { margin: 0; font-size: 13px; font-weight: 530; line-height: 16px; color: var(--v2-text-text-base); }
 .cfg-help { font-size: 13px; font-weight: 440; color: ${muted}; line-height: 20px; overflow-wrap: anywhere; margin: 0; }
+/* Wider than the app's own column (a layout plugin), a description still stops at a readable line length. */
+.cfg-row-text > .cfg-help, .cfg-group-head > .cfg-help { max-width: 110ch; }
 .cfg-example code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: ${layer2}; color: var(--v2-text-text-base); }
 .cfg-docs { display: inline-flex; margin-block: -4px; margin-inline-start: -2px; }
 /* The title carries where the value comes from as its tooltip (form.tsx): it reads as the title, with a dotted
