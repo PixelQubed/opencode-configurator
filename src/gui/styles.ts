@@ -37,9 +37,9 @@ export const styles = `
 }
 .cfg-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
 .cfg-results li[data-active] { background: ${layer3}; }
-.cfg-result-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
-.cfg-result-title { font-size: 13px; font-weight: 530; line-height: 18px; }
-.cfg-result-where { font-size: 12px; line-height: 18px; color: ${muted}; text-align: end; max-width: 11em; overflow-wrap: anywhere; }
+.cfg-result-title { font-size: 13px; font-weight: 530; line-height: 18px; min-width: 0; }
+.cfg-result-where { font-size: 12px; line-height: 18px; color: ${muted}; text-align: end; max-width: 14em; overflow-wrap: anywhere; }
+.cfg-result-key { grid-column: 1 / -1; }
 .cfg-result-help { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: ${muted}; overflow-wrap: anywhere; }
 .cfg-result-none { padding: 10px; font-size: 13px; color: ${muted}; cursor: default; }
 .cfg-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

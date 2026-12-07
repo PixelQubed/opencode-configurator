@@ -145,11 +145,9 @@ function SearchBox(props: { ctx: Context; entries: readonly SettingEntry[]; wher
             <For each={results()}>
               {(entry, index) => (
                 <li id={`${id}-${index()}`} role="option" aria-selected={index() === active()} data-active={index() === active() ? "" : undefined} onMouseEnter={() => setActive(index())} onClick={() => choose(entry)}>
-                  <span class="cfg-result-main">
-                    <span class="cfg-result-title">{entry.title}</span>
-                    <span class="cfg-mono cfg-muted">{entry.key}</span>
-                  </span>
+                  <span class="cfg-result-title">{entry.title}</span>
                   <span class="cfg-result-where">{props.where(entry.path)}</span>
+                  <span class="cfg-result-key cfg-mono cfg-muted">{entry.key}</span>
                   <Show when={entry.description}>
                     <span class="cfg-result-help">{entry.description.length > 110 ? `${entry.description.slice(0, 109)}…` : entry.description}</span>
                   </Show>
