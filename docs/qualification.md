@@ -218,7 +218,7 @@ only. The owner reviewed the result and accepted the layout on 7 December 2026.
 
 | Check | Where | Result |
 | --- | --- | --- |
-| Typecheck, tests, build | `npm run check` | Passed; 59 tests (new: every 2.4.5 setting has a description; documentation links stay on opencode.ai/docs; Title Case keeps minor words and acronyms); bundle 245.6 kB (71.4 kB gzip) |
+| Typecheck, tests, build | `npm run check` | Passed; 59 tests (new: every 2.4.5 setting has a description; documentation links stay on opencode.ai/docs; Title Case keeps minor words and acronyms); bundle 246.2 kB (71.6 kB gzip) |
 | Drop-down blank page | Desktop | Every select opens; enum values with quotation marks and Windows paths no longer throw. Cause: Desktop's `Select` builds `[data-key="…"]` without escaping |
 | Descriptions, examples, documentation button | Desktop | Shown on General; Username's example is Lily; the button opened the Update section of opencode.ai/docs in the system browser |
 | Title tooltip | Desktop | Hovering Update and Share showed the key, the state (Not configured, Configured) and why |
@@ -232,6 +232,22 @@ only. The owner reviewed the result and accepted the layout on 7 December 2026.
 
 **Not checked.** The light theme in Desktop for this pass, a screen reader, and keyboard order through the new
 catalogue table (each name is a button, so it is reachable; the order was not walked).
+
+### Linux build and package (2026-12-07)
+
+The revision `cba45b1` was exported with `git archive` (LF line endings) and run through
+`.qualification/linux-qualify.sh`, which mirrors the publish workflow's qualify job, in Fedora Linux 44 under WSL 2
+(kernel 6.18.58.1, x86_64) with Node 24.23.0, npm 11.21.3 and Bun 1.3.14.
+
+| Step | Result |
+| --- | --- |
+| `npm ci --ignore-scripts` | 290 packages; esbuild 0.28.2 linux x64 loads |
+| `bun run check` | 59 pass, 0 fail; build 246.16 kB (71.59 kB gzip) |
+| Committed bundle reproduced | Identical: `9dbcce35fd5d…71393` before and after the build |
+| `npm audit --omit=dev`, `npm audit` | 0 vulnerabilities each |
+| Pack and verify | 46 files, dist-tag `latest` |
+| Clean production install of the tarball | 2 packages (the plugin and `jsonc-parser` 3.3.1); the SDK peers optional and absent |
+| Tarball SHA-256 | Linux `2bfd42e13ebdd420ee8aa3de43c45a7c3afec262328d6eb72df4d4f4edbdb039`, equal to the Windows pack of the same revision (`node scripts/pack.mjs HEAD`) |
 
 ## Security audit for 1.0.0
 
