@@ -22,6 +22,15 @@ export const humanise = (key: string) => {
   return titleCase(text)
 }
 
+/** Providers whose names are not their identifiers in title case. */
+const PROVIDERS: Readonly<Record<string, string>> = {
+  opencode: "OpenCode", openai: "OpenAI", openrouter: "OpenRouter", "github-copilot": "GitHub Copilot", xai: "xAI", deepseek: "DeepSeek",
+  "amazon-bedrock": "Amazon Bedrock", "google-vertex": "Google Vertex", lmstudio: "LM Studio", togetherai: "Together AI", zai: "Z.ai",
+}
+
+/** A provider's name for people: `openai` reads "OpenAI", `my-gateway` "My Gateway". */
+export const providerLabel = (id: string) => PROVIDERS[id] ?? humanise(id)
+
 /**
  * How an option of a list of choices reads: the schema's own label for it, a plain word with a capital (`manual`
  * reads "Manual"), and anything that looks like an identifier (`max_tokens`, `provider.use`, `2026-07-28`) as it is.
@@ -31,6 +40,7 @@ export function optionLabel(value: unknown, labels?: unknown): string {
   const key = String(value)
   const own = labels && typeof labels === "object" ? (labels as Record<string, unknown>)[key] : undefined
   if (typeof own === "string") return own
+  if (key === "xhigh") return "X-High"
   return /^[a-z]+$/.test(key) ? key.charAt(0).toUpperCase() + key.slice(1) : key
 }
 

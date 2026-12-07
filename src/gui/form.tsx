@@ -10,7 +10,7 @@
  *
  * Row layout, list and map editors adapted from OpenCode Extension Manager (src/gui/schema-form.tsx, MIT).
  */
-import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, type JSX } from "solid-js"
+import { For, Index, Show, createEffect, createMemo, createSignal, createUniqueId, untrack, type JSX } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
 import { alternatives, discriminator } from "../core/schema"
 import { type Issue, type Json, type JsonObject, type JsonSchema, MASK, isSecret, validate } from "../shared/core/options"
@@ -59,6 +59,8 @@ export interface FieldProps {
   readonly bare?: boolean
   /** Properties not to show, such as a union's `type` selector. */
   readonly hide?: ReadonlySet<string>
+  /** The body of a named entry (an agent, a provider): settings it does not set fold under "More settings". */
+  readonly entry?: boolean
 }
 
 const isObject = (value: Json | undefined): value is JsonObject => Boolean(value) && typeof value === "object" && !Array.isArray(value)
@@ -495,6 +497,9 @@ function Fold(props: { ctx: Context; on: boolean; count: number; children: JSX.E
   )
 }
 
+/** What an entry is about, always in front: an agent's model, description, mode and prompt; a server's command or address. */
+const ENTRY_KEYS = new Set(["model", "description", "mode", "prompt", "type", "command", "url", "template", "name"])
+
 /** An object with declared settings: its own heading, then a row per setting. */
 export function Group(props: FieldProps) {
   // Keyed by name: new [key, schema] pairs on each change would rebuild every row (closing open entries).
@@ -502,26 +507,40 @@ export function Group(props: FieldProps) {
     Object.entries(props.schema.properties ?? {})
       .filter(([key, property]) => !props.hide?.has(key) && !hiddenProperty(key, property, isObject(props.value) ? props.value[key] : undefined))
       .map(([key]) => key)
+  /*
+   * In an entry's body, what the entry sets (and what it must set) comes first and the rest folds away. Which is which
+   * is decided when the entry opens: a setting given a value then stays where it is, so focus does not jump.
+   */
+  const first = untrack(() => new Set(keys().filter((key) => ENTRY_KEYS.has(key) || (isObject(props.value) && props.value[key] !== undefined) || (props.schema.required ?? []).includes(key))))
+  const shown = () => (props.entry ? keys().filter((key) => first.has(key)) : keys())
+  const folded = () => (props.entry ? keys().filter((key) => !first.has(key)) : [])
+  const row = (key: string) => (
+    <Field
+      env={props.env}
+      schema={props.schema.properties![key]!}
+      path={[...props.path, key]}
+      name={key}
+      required={(props.schema.required ?? []).includes(key)}
+      value={isObject(props.value) ? props.value[key] : undefined}
+      inList={props.inList}
+      onChange={(next) => {
+        const object = withKey(props.value, key, next)
+        // An object left empty is removed, so nothing is written for it.
+        props.onChange(Object.keys(object).length || (props.bare && props.value !== undefined) ? object : undefined)
+      }}
+    />
+  )
   const body = () => (
     <div class="cfg-rows">
-      <For each={keys()}>
-        {(key) => (
-          <Field
-            env={props.env}
-            schema={props.schema.properties![key]!}
-            path={[...props.path, key]}
-            name={key}
-            required={(props.schema.required ?? []).includes(key)}
-            value={isObject(props.value) ? props.value[key] : undefined}
-            inList={props.inList}
-            onChange={(next) => {
-              const object = withKey(props.value, key, next)
-              // An object left empty is removed, so nothing is written for it.
-              props.onChange(Object.keys(object).length || (props.bare && props.value !== undefined) ? object : undefined)
-            }}
-          />
-        )}
-      </For>
+      <For each={shown()}>{row}</For>
+      <Show when={folded().length > 0}>
+        <details class="cfg-more">
+          <summary>{props.env.ctx.plural("field.more", folded().length)}</summary>
+          <div class="cfg-rows">
+            <For each={folded()}>{row}</For>
+          </div>
+        </details>
+      </Show>
     </div>
   )
   return (
@@ -598,12 +617,18 @@ function Collection(props: FieldProps) {
     if (!key || key === from || entries().some(([existing]) => existing === key)) return
     props.onChange(Object.fromEntries(entries().map(([k, v]) => [k === from ? key : k, v])))
   }
+  /** An entry's kind (an MCP server's type, an agent's mode) as a tag, then its main facts in a line. */
+  const kind = (value: Json) => {
+    if (!isObject(value)) return undefined
+    const key = ["type", "mode"].find((name) => typeof value[name] === "string")
+    return key ? optionLabel(value[key], item().properties?.[key]?.["x-cfg-labels"]) : undefined
+  }
   const summary = (value: Json) => {
     if (!isObject(value)) return show(value, 60)
-    const parts = ["type", "mode", "model", "description", "command", "url", "template"]
+    return ["model", "description", "command", "url", "template"]
       .filter((key) => value[key] !== undefined)
-      .map((key) => (key === "type" || key === "mode" ? optionLabel(value[key], item().properties?.[key]?.["x-cfg-labels"]) : show(value[key], 40)))
-    return parts.join(" · ")
+      .map((key) => show(value[key], 48))
+      .join(" · ")
   }
   const control = (
     <div class="cfg-collection">
@@ -618,6 +643,7 @@ function Collection(props: FieldProps) {
           <details class="cfg-entry" ref={(element) => { if (added() === key) (element.open = true, setAdded("")) }}>
             <summary>
               <span class="cfg-entry-name">{key}</span>
+              <Show when={kind(value())}>{(text) => <span class="cfg-tag">{text()}</span>}</Show>
               <span class="cfg-muted cfg-entry-summary">{summary(value())}</span>
               <Show when={isMcp()}>
                 <McpStatusTag ctx={props.env.ctx} server={mcpServer(key)} />
@@ -640,6 +666,8 @@ function Collection(props: FieldProps) {
               <Show when={isAgents()}>
                 <AgentFacts ctx={props.env.ctx} agent={agentOf(key)} />
               </Show>
+              {/* The settings this entry sets first, the rest behind "More settings", then its name. */}
+              <Field env={props.env} schema={item()} path={[...props.path, key]} name={key} value={value()} inList={props.inList} bare entry onChange={(next) => update(key, next ?? {})} />
               <div class="cfg-row">
                 <div class="cfg-row-text">
                   <span class="cfg-label">{t("field.entryName")}</span>
@@ -648,7 +676,6 @@ function Collection(props: FieldProps) {
                   <input class="cfg-input cfg-mono" value={key} aria-label={t("field.mapKey", { name: key })} onChange={(event) => rename(key, event.currentTarget.value)} />
                 </div>
               </div>
-              <Field env={props.env} schema={item()} path={[...props.path, key]} name={key} value={value()} inList={props.inList} bare onChange={(next) => update(key, next ?? {})} />
             </div>
           </details>
           )
@@ -671,16 +698,20 @@ function Collection(props: FieldProps) {
           {t("field.add")}
         </ui.Button>
       </div>
+      {/* What the server already knows here and this file does not set: a line of its own, then one pill each. */}
       <Show when={missing().length > 0}>
         <div class="cfg-known" role="group" aria-label={t("field.entries.server")}>
-          <span class="cfg-muted">{t("field.entries.server")}</span>
-          <For each={missing()}>
-            {(key) => (
-              <ui.Button size="small" variant="ghost" icon="plus-small" onClick={() => add(key)}>
-                {key}
-              </ui.Button>
-            )}
-          </For>
+          <p class="cfg-muted">{t("field.entries.server")}</p>
+          <div class="cfg-pills">
+            <For each={missing()}>
+              {(key) => (
+                <button type="button" class="cfg-pill" aria-label={t("field.entries.customise", { key })} onClick={() => add(key)}>
+                  <span aria-hidden="true">+</span>
+                  {key}
+                </button>
+              )}
+            </For>
+          </div>
         </div>
       </Show>
     </div>
@@ -805,7 +836,7 @@ function Union(props: FieldProps) {
         </div>
       </Show>
       <Show when={index() >= 0 ? options()[index()] : undefined} keyed>
-        {(chosen) => <Field env={props.env} schema={chosen} path={props.path} name={props.name} label={label()} value={props.value} inList={props.inList} bare hide={hide()} onChange={(next) => props.onChange(next ?? initial(chosen))} />}
+        {(chosen) => <Field env={props.env} schema={chosen} path={props.path} name={props.name} label={label()} value={props.value} inList={props.inList} bare entry={props.entry} hide={hide()} onChange={(next) => props.onChange(next ?? initial(chosen))} />}
       </Show>
     </div>
   )

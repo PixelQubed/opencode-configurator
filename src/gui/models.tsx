@@ -8,7 +8,7 @@ import type { Context } from "@opencode/plugin/gui"
 import { type AvailableModel, availability, formatModel, parseModel } from "../core/models"
 import { alternatives } from "../core/schema"
 import { ModelFacts } from "./catalogue"
-import { optionLabel } from "./format"
+import { optionLabel, providerLabel } from "./format"
 import { Select } from "./select"
 import type { Json, JsonSchema } from "../shared/core/options"
 
@@ -32,7 +32,8 @@ export function ModelPicker(props: { ctx: Context; label: string; value: Json | 
   const key = (providerID: string, model: string) => `${providerID}/${model}`
   const current = () => (ref() ? key(ref()!.providerID, ref()!.model) : undefined)
   const options = createMemo(() => {
-    const list = sorted().map((model) => ({ value: key(model.providerID, model.modelID), label: `${model.name} — ${model.providerID}/${model.modelID}` }))
+    // The model's name and its provider's; the identifier written to the file is in the catalogue and the field's text form.
+    const list = sorted().map((model) => ({ value: key(model.providerID, model.modelID), label: `${model.name} — ${providerLabel(model.providerID)}` }))
     const value = current()
     return value && !list.some((item) => item.value === value) ? [{ value, label: `${value} ⚠` }, ...list] : list
   })

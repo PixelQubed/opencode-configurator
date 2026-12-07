@@ -73,8 +73,7 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
   })
   return (
     <div class="cfg-rules">
-      {/* Policies have no Ask: nothing is asked about, and they are not joined per agent. */}
-      <p class="cfg-help">{effects().includes("ask") ? t("rules.intro") : t("rules.intro.policies")}</p>
+      {/* How the list is read is in the setting's description. Policies have no Ask: nothing is asked about. */}
       <Show when={props.value.length > 0}>
         <p class="cfg-effects" aria-label={t("rules.counts")}>
           <For each={["allow", "ask", "deny"] as const}>
@@ -86,7 +85,7 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
           </For>
         </p>
       </Show>
-      <Show when={props.value.length > 0} fallback={<p class="cfg-muted">{t("rules.empty")}</p>}>
+      <Show when={props.value.length > 0} fallback={<p class="cfg-muted">{effects().includes("ask") ? t("rules.empty") : t("rules.empty.policies")}</p>}>
         <div class="cfg-rules-head" aria-hidden="true">
           <span>#</span>
           <span>{t("rules.action")}</span>
@@ -137,7 +136,7 @@ export function RulesEditor(props: { env: FormEnv; path: readonly string[]; sche
       </datalist>
       <div>
         <ui.Button size="small" variant="ghost" icon="plus-small" onClick={() => props.set([...props.value, { action: actions()?.[0] ?? "shell", resource: "*", effect: effects().includes("ask") ? "ask" : effects()[0]! }])}>
-          {t("rules.add")}
+          {effects().includes("ask") ? t("rules.add") : t("rules.add.policies")}
         </ui.Button>
       </div>
     </div>

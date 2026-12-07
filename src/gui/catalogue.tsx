@@ -7,6 +7,7 @@ import { For, Show, createMemo, createSignal } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
 import { type AvailableModel, formatModel, parseModel } from "../core/models"
 import type { Json } from "../shared/core/options"
+import { optionLabel, providerLabel } from "./format"
 import type { AgentView, McpActionResult, McpView } from "../types"
 
 type T = (key: string, params?: Record<string, unknown>) => string
@@ -69,8 +70,8 @@ export function AgentFacts(props: { ctx: Context; agent: AgentView | undefined }
       ["primary", "subagent", "all"].includes(agent.mode) ? t(`agent.fact.mode.${agent.mode}`) : t("agent.fact.mode", { mode: agent.mode }),
       agent.model ? t("agent.fact.model", { model: `${agent.model.providerID}/${agent.model.id}${agent.model.variant ? `#${agent.model.variant}` : ""}` }) : "",
       props.ctx.plural("agent.fact.rules", agent.permissions.length),
+      // The description is left out: the entry's summary and its Description field already show it.
       agent.hidden ? t("agent.fact.hidden") : "",
-      agent.description,
     ].filter(Boolean)
   return (
     <span class="cfg-help cfg-facts">
@@ -97,8 +98,10 @@ function StatusTag(props: { ctx: Context; model: AvailableModel }) {
 }
 
 /**
- * Every model the server can use here, by provider, with what it says about each. The facts are read-only; where the
- * page can edit the file, a model (and each of its reasoning variants) can be chosen as the `model` setting.
+ * Every model the server can use here, as a table: the model's name and its provider in columns of their own, then
+ * its limits, price and what it supports. Where the page can edit the file, choosing a row makes that model the
+ * `model` setting, and a pill under its name chooses it with that reasoning variant. The identifier written to the
+ * file is the name's tooltip.
  */
 export function ModelCatalogue(props: {
   ctx: Context
@@ -115,55 +118,96 @@ export function ModelCatalogue(props: {
   const chosen = (model: AvailableModel) => ref()?.providerID === model.providerID && ref()?.model === model.modelID
   const variant = (model: AvailableModel) => (chosen(model) ? ref()?.variant : undefined)
   const [filter, setFilter] = createSignal("")
-  const groups = createMemo(() => {
+  const rows = createMemo(() => {
     const words = filter().trim().toLowerCase().split(/\s+/).filter(Boolean)
-    const shown = props.models.filter((model) => {
-      const text = `${model.providerID}/${model.modelID} ${model.name} ${model.info?.family ?? ""}`.toLowerCase()
-      return words.every((word) => text.includes(word))
-    })
-    const byProvider = new Map<string, AvailableModel[]>()
-    for (const model of [...shown].sort((a, b) => a.name.localeCompare(b.name))) byProvider.set(model.providerID, [...(byProvider.get(model.providerID) ?? []), model])
-    return [...byProvider.entries()].sort(([a], [b]) => a.localeCompare(b))
+    return props.models
+      .filter((model) => {
+        const text = `${model.providerID}/${model.modelID} ${model.name} ${providerLabel(model.providerID)} ${model.info?.family ?? ""}`.toLowerCase()
+        return words.every((word) => text.includes(word))
+      })
+      .sort((a, b) => providerLabel(a.providerID).localeCompare(providerLabel(b.providerID)) || a.name.localeCompare(b.name))
   })
+  const dash = "—"
+  const supports = (model: AvailableModel) => {
+    const info = model.info
+    if (!info) return dash
+    const items = [
+      ...["reasoning", "tools", "attachment"].filter((flag) => info.capabilities.includes(flag)).map((flag) => t(`catalogue.capability.${flag}`)),
+      ...info.input.filter((kind) => kind !== "text").map((kind) => (kind === "pdf" ? "PDF" : kind)),
+    ]
+    // A no-break space before each separator, so a wrapped list never starts a line with one.
+    return items.length ? items.map(capitalise).join(" · ") : dash
+  }
+  const cost = (model: AvailableModel) => {
+    const c = model.info?.cost
+    if (!c || (c.input === undefined && c.output === undefined)) return dash
+    return c.input === 0 && c.output === 0 ? capitalise(t("catalogue.free")) : `${price(props.ctx, c.input ?? 0)} / ${price(props.ctx, c.output ?? 0)}`
+  }
+  const limit = (value: number | undefined) => (value === undefined ? dash : tokens(props.ctx, value))
   return (
     <div class="cfg-card cfg-pad">
       <input class="cfg-input cfg-search" type="search" value={filter()} placeholder={t("catalogue.filter")} aria-label={t("catalogue.filter")} onInput={(event) => setFilter(event.currentTarget.value)} />
-      <Show when={groups().length > 0} fallback={<p class="cfg-muted">{props.models.length ? t("catalogue.noMatch") : t("model.none")}</p>}>
-        <For each={groups()}>
-          {([provider, models]) => (
-            <section class="cfg-catalogue" aria-label={provider}>
-              <h5 class="cfg-label">{t("catalogue.provider", { provider, count: models.length })}</h5>
-              <ul>
-                <For each={models}>
-                  {(model) => (
-                    <li>
-                      <span class="cfg-entry-name">{model.name}</span> <span class="cfg-mono cfg-muted">{model.providerID}/{model.modelID}</span> <StatusTag ctx={props.ctx} model={model} />
-                      <Show when={chosen(model)}>
-                        <span class="cfg-tag" data-tone="info">{t("catalogue.current")}</span>
-                      </Show>
-                      {/* A line of its own, so it starts with a capital. */}
-                      <span class="cfg-help cfg-facts">{capitalise(modelFacts(props.ctx, model).join(" · "))}</span>
-                      <Show when={props.choose}>
-                        <span class="cfg-model-actions" role="group" aria-label={t("catalogue.use.group", { model: model.name })}>
-                          <ui.Button size="small" variant="ghost" disabled={chosen(model) && !variant(model)} onClick={() => pick(model)}>
-                            {t("catalogue.use")}
-                          </ui.Button>
+      <Show when={rows().length > 0} fallback={<p class="cfg-muted">{props.models.length ? t("catalogue.noMatch") : t("model.none")}</p>}>
+        <div class="cfg-table-wrap">
+          <table class="cfg-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("catalogue.col.model")}</th>
+                <th scope="col">{t("catalogue.col.provider")}</th>
+                <th scope="col" class="cfg-num">{t("catalogue.col.context")}</th>
+                <th scope="col" class="cfg-num">{t("catalogue.col.output")}</th>
+                <th scope="col" class="cfg-num">{t("catalogue.col.price")}</th>
+                <th scope="col">{t("catalogue.col.supports")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={rows()}>
+                {(model) => (
+                  // The row is a large target for the pointer; the name is the control for the keyboard.
+                  <tr data-current={chosen(model) ? "" : undefined} data-pick={props.choose ? "" : undefined} onClick={() => props.choose && pick(model)}>
+                    <td>
+                      <div class="cfg-model-cell">
+                        <ui.Tooltip value={<span class="cfg-mono">{`${model.providerID}/${model.modelID}`}</span>}>
+                          <Show when={props.choose} fallback={<span class="cfg-model-name" tabIndex={0}>{model.name}</span>}>
+                            <button
+                              type="button"
+                              class="cfg-model-name"
+                              aria-pressed={chosen(model) && !variant(model)}
+                              aria-label={t("catalogue.use.named", { model: model.name, provider: providerLabel(model.providerID) })}
+                              onClick={(event) => (event.stopPropagation(), pick(model))}
+                            >
+                              {model.name}
+                            </button>
+                          </Show>
+                        </ui.Tooltip>
+                        <StatusTag ctx={props.ctx} model={model} />
+                        <Show when={chosen(model)}>
+                          <span class="cfg-tag" data-tone="info">{variant(model) ? t("catalogue.current.variant", { variant: optionLabel(variant(model)) }) : t("catalogue.current")}</span>
+                        </Show>
+                      </div>
+                      <Show when={props.choose && model.variants.length > 0}>
+                        <div class="cfg-pills" role="group" aria-label={t("catalogue.use.group", { model: model.name })}>
                           <For each={model.variants}>
                             {(name) => (
-                              <ui.Button size="small" variant="ghost" disabled={variant(model) === name} onClick={() => pick(model, name)}>
-                                {t("catalogue.use.variant", { variant: name })}
-                              </ui.Button>
+                              <button type="button" class="cfg-pill" aria-pressed={variant(model) === name} aria-label={t("catalogue.use.variant", { variant: name })} onClick={(event) => (event.stopPropagation(), pick(model, name))}>
+                                {optionLabel(name)}
+                              </button>
                             )}
                           </For>
-                        </span>
+                        </div>
                       </Show>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </section>
-          )}
-        </For>
+                    </td>
+                    <td class="cfg-nowrap">{providerLabel(model.providerID)}</td>
+                    <td class="cfg-num">{limit(model.info?.limit.context)}</td>
+                    <td class="cfg-num">{limit(model.info?.limit.output)}</td>
+                    <td class="cfg-num">{cost(model)}</td>
+                    <td class="cfg-muted">{supports(model)}</td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
       </Show>
     </div>
   )
