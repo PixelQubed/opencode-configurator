@@ -1,5 +1,7 @@
 # OpenCode Configurator
 
+[![Buy me a brew](https://img.shields.io/badge/Buy%20me%20a%20brew-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
+
 OpenCode keeps its settings in `opencode.json` and `opencode.jsonc` files: one set for all your projects, and more
 in each project. OpenCode Desktop's own Settings screens cover only some of these settings. The rest (agents and
 their reasoning variants, providers, ordered permission rules, MCP servers, compaction, the shell, the background
@@ -119,6 +121,13 @@ OpenCode profile's configuration, not your everyday one.
 - [Roadmap and known gaps](docs/roadmap.md)
 - [Shared code and open questions](docs/shared-infrastructure.md)
 - [Changelog](CHANGELOG.md) and [Security](SECURITY.md)
+
+## Support
+
+If you've found this project useful and fancy buying me a brew, you can support my work on Ko-fi. Contributions are
+always appreciated, but never expected. ☕
+
+[Buy me a brew](https://ko-fi.com/pixelqubed)
 
 ## Licence
 
