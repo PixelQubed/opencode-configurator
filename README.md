@@ -1,126 +1,62 @@
-# OpenCode Configurator
+![OpenCode Configurator: every setting, where it comes from, and a diff before you save.](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-configurator/banner.svg)
 
-[![Buy me a brew](https://img.shields.io/badge/Buy%20me%20a%20brew-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
+[![npm](https://img.shields.io/npm/v/@pixelqubed/opencode-configurator?style=flat-square&label=npm&color=46A8F0)](https://www.npmjs.com/package/@pixelqubed/opencode-configurator)
+![OpenCode Desktop 2.4.5 or later](https://img.shields.io/badge/OpenCode%20Desktop-2.4.5%2B-3B3350?style=flat-square)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-3B3350?style=flat-square)](https://github.com/PixelQubed/opencode-configurator/blob/main/LICENSE)
+[![Buy me a brew](https://img.shields.io/badge/Buy%20me%20a%20brew-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
 
-OpenCode keeps its settings in `opencode.json` and `opencode.jsonc` files: one set for all your projects, and more
-in each project. OpenCode Desktop's own Settings screens cover only some of these settings. The rest (agents and
-their reasoning variants, providers, ordered permission rules, MCP servers, compaction, the shell, the background
-service and the experimental flags) are left to a text editor and the reference pages.
+A graphical editor for OpenCode's whole configuration. It adds a **Configuration** page to **OpenCode Desktop**'s
+Settings (2.4.5 or later) for everything in `opencode.json(c)`, including what Desktop's own screens leave to a text
+editor: agents, providers, permission rules, MCP servers, compaction and more.
 
-The Configurator adds a **Configuration** page to Desktop's Settings (OpenCode Desktop 2.4.5 or later) that edits
-all of it. Every setting has a plain description, an example of a typical value, and a link to its page in the
-OpenCode documentation. The page shows which file each value comes from, previews every save as a diff, and keeps a
-history you can roll back. Editing by hand stops being the easier way.
+- **Every setting explained**, with an example for typed fields and a link to the OpenCode documentation.
+- **Where each value comes from:** the file that sets it, what overrides it and the value in effect.
+- **A diff before every save**, with when it takes effect, and a history you can roll back.
+- **Your files stay yours:** only the settings you change are edited; comments and formatting are kept.
+- **Search, a model catalogue and diagnostics** for ignored settings, invalid values and shadowed permission rules.
 
-| Every setting described, with where its value comes from | Search across every tab |
-| --- | --- |
-| ![The General tab with the tooltip of the Share setting: its key, Configured, and why](docs/screenshots/overview.jpg) | ![Search results for "compaction" with names, keys, tabs and descriptions](docs/screenshots/search.jpg) |
-
-## What it does
-
-- **Builds its controls from the running server's own schema.** The page matches the OpenCode version in use and
-  offers only settings the server knows. Lists, named collections (agents, providers, MCP servers, commands) and
-  choices each get a fitting control.
-- **Explains every setting.** Each one has a description in plain words, an example for typed fields (also shown as
-  the field's placeholder), and a button that opens its section of the OpenCode documentation. The server's schema
-  drops almost all of OpenCode's own descriptions, so the page carries them for 2.4.5; a description the server does
-  publish always wins.
-- **Shows where every value comes from.** Hover a setting's title to see its key in the file and its state: Default,
-  Not configured, Configured, Inherited, Overridden or Modified. Click the title for every file's part, the rule that
-  combines them, the value in effect and a way to the file it comes from. The server reports no combined value, so
-  the value in effect is computed from the files and marked assumed where the rule is unconfirmed.
-- **Finds any setting.** A compact toolbar (scope, file, search) searches names, keys and descriptions across every
-  tab and takes you to the setting.
-- **Keeps changes in view.** One bar counts unsaved changes, names the file they will be saved to, lists errors,
-  warnings and changes a later file overrides, and says when each applies. Discard, Preview diff and Review and save
-  are separate actions.
-- **Edits global and project scopes**, in any file the server reads for that scope, including files that do not
-  exist yet, and `service.json` for the background service.
-- **Never rewrites a file.** Only the settings you change are edited. Comments, formatting, settings it does not know
-  and credentials stay as they are. Credentials are never shown or recorded.
-- **Previews every save** as a diff with when it applies (live, Desktop relaunch, or service restart), refuses stale
-  or invalid edits, and keeps a history you can roll back.
-- **Knows what the server knows.** The model catalogue is a table of every model the server can use, with provider,
-  limits, prices and what it supports; choose a row to make it the default, or a pill to use one of its reasoning
-  variants. Each MCP server shows its connection status with Connect and Disconnect, and each agent shows its
-  effective permission rules, including unsaved edits.
-- **Diagnoses without changing anything:** settings the server ignores, invalid values, shadowed permission rules,
-  and unavailable models and variants.
-
-| Review before saving | The exact change to the file |
-| --- | --- |
-| ![A modified setting and the unsaved-changes bar with Discard, Preview diff and Review and save](docs/screenshots/pending.jpg) | ![The diff preview: one setting added, every comment and rule kept](docs/screenshots/diff.jpg) |
-
-| The model catalogue | Agents |
-| --- | --- |
-| ![The model catalogue as a table with provider, limits, price, capabilities and variant pills](docs/screenshots/models.jpg) | ![An agent entry: model, description and mode first, the rest folded](docs/screenshots/agents.jpg) |
-
-| Permission rules | Where a value comes from |
-| --- | --- |
-| ![Ordered permission rules with Allow, Ask and Deny marked and counted](docs/screenshots/permissions.jpg) | ![The inspection of the Share setting: state, value in effect and the rule that combines files](docs/screenshots/provenance.jpg) |
-
-It follows the app's light and dark themes, works from the keyboard, stops its animations under reduced motion, and
-adapts to the width of the page rather than the window.
-
-## Using it
-
-Open **Settings → Configuration**, or run **Open configuration editor** from the command palette.
-
-- **Scope and file** at the top choose what you edit: global settings or a project, and which of the files OpenCode
-  reads for it. The menu beside the file name copies its path or shows it in the file manager.
-- **Tabs**: General, Models, Agents, Permissions, Extensions (MCP servers, skills, commands, plugins), Files,
-  Diagnostics and History.
-- **Search** finds a setting by name, key or description from any tab.
-- **A setting's title** shows its key and where its value comes from when you hover it; click it for the full story.
-  The **?** beside it opens the OpenCode documentation for that setting.
-- **Named entries** such as an agent open to the settings they set (model, description, mode, permissions);
-  everything else is under **More settings**.
-- **Review and save** opens the diff and says when each change takes effect. **Discard** drops every unsaved change.
-- **History** lists saves per file; **Roll back** restores the values a save replaced, if nothing has changed them
-  since.
-
-## Safety model
-
-- **A save writes only files the server reads**, at the path the server named, only the settings you changed, and only
-  if the file is still as it was read. A file that does not parse is never treated as empty.
-- **Credentials stay in the main process.** They are masked in the window, redacted from every diff, and never
-  recorded in history. Connect and Disconnect change the server's running state and write no file.
-- **No network requests, no commands.** The plugin talks only to the OpenCode server Desktop runs, runs nothing and
-  loads no remote content. A documentation button opens an opencode.ai page in your browser.
-- **One dependency.** It ships `jsonc-parser`; OpenCode supplies `@opencode/plugin` and `effect`.
-- See [SECURITY.md](SECURITY.md) for the boundary, the known limits and how to report a problem.
+![The Configuration page: scope, file and search at the top, tabs for each area, and a setting's tooltip saying where its value comes from](https://raw.githubusercontent.com/PixelQubed/opencode-configurator/main/docs/screenshots/hero.jpg)
 
 ## Install
 
 ```powershell
-opencode plugin add @pixelqubed/opencode-configurator@1.0.0
+opencode plugin add @pixelqubed/opencode-configurator
 ```
 
-Restart Desktop afterwards. [Installation](docs/install.md) also covers release tarballs, a checkout, upgrade and
-removal. It does not need OpenCode Extension Manager, and works beside it and beside Wide Mode.
+Restart OpenCode Desktop, then open **Settings → Configuration**. To pin a version, install from a tarball or checkout,
+upgrade or remove it, see [Installation](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/install.md).
 
-## Development
+## Compatibility and limits
 
-```powershell
-npm install
-npm run check      # TypeScript, Bun tests, Vite build
-```
+- **It writes only files OpenCode reads**, and only if the file is still as it was read. It runs no commands and makes
+  no network requests of its own.
+- **Credentials are masked by name and schema.** A secret inside a free-text value, such as a token in a URL, is shown
+  as written and kept in history.
+- **Qualified on Windows 11 with OpenCode Desktop 2.4.5**; the build and tests also run on Linux. macOS, other
+  versions and screen readers are untested.
+- **Some values in effect are computed**, not reported by the server, and are marked assumed where the rule is
+  unconfirmed.
+- Works on its own, and beside Extension Manager and Wide Mode.
 
-The GUI bundle `dist/gui-experimental.cjs` is committed and published as built; a Linux build must reproduce it byte
-for byte. To try a checkout, add `"file:///<path to this checkout>"` to the `plugins` list of an **isolated**
-OpenCode profile's configuration, not your everyday one.
+Details: [security, known limits and how to report a problem](https://github.com/PixelQubed/opencode-configurator/blob/main/SECURITY.md).
 
 ## Documentation
 
-- [Installation](docs/install.md)
-- [How OpenCode reads configuration](docs/precedence.md)
-- [Architecture](docs/architecture.md)
-- [Interoperability with other plugins](docs/interoperability.md), including Wide Mode
-- [Qualification record](docs/qualification.md), including the [1.0.0 security audit](docs/qualification.md#security-audit-for-100)
-- [Releasing](docs/release.md)
-- [Roadmap and known gaps](docs/roadmap.md)
-- [Shared code and open questions](docs/shared-infrastructure.md)
-- [Changelog](CHANGELOG.md) and [Security](SECURITY.md)
+- [Using the Configurator](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/guide.md): what it does, the page, the safety model and screenshots.
+- [How OpenCode reads configuration](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/precedence.md): which file wins.
+- [Interoperability](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/interoperability.md): working with other plugins, including Wide Mode.
+- [Development](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/development.md): building, testing, architecture and releases.
+- [Changelog](https://github.com/PixelQubed/opencode-configurator/blob/main/CHANGELOG.md): what changed in each version.
+
+<!-- pixelqubed:more (generated from PixelQubed/.github branding/products.json; do not edit by hand) -->
+![](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-configurator/divider.svg)
+
+## More from PixelQubed
+
+[![Extension Manager for OpenCode: find and manage plugins](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-extension-manager/card.svg)](https://github.com/PixelQubed/opencode-extension-manager)
+[![Wide Mode for OpenCode: use your whole screen width](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-wide-mode/card.svg)](https://github.com/PixelQubed/opencode-wide-mode)
+[![Status Bar for OpenCode: allowances, context, branch](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-status-bar/card.svg)](https://github.com/PixelQubed/opencode-status-bar)
+<!-- /pixelqubed:more -->
 
 ## Support
 
@@ -131,5 +67,6 @@ always appreciated, but never expected. ☕
 
 ## Licence
 
-MIT. Portions come from OpenCode Extension Manager, and the setting descriptions draw on OpenCode's own schema and
-documentation (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT, see [LICENSE](https://github.com/PixelQubed/opencode-configurator/blob/main/LICENSE). Portions come from OpenCode
+Extension Manager, and the setting descriptions draw on OpenCode's own schema and documentation (MIT); see
+[third-party notices](https://github.com/PixelQubed/opencode-configurator/blob/main/THIRD_PARTY_NOTICES.md).

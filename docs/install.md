@@ -17,7 +17,7 @@ opencode plugin add @pixelqubed/opencode-configurator@1.0.0
 ```
 
 The command installs the package and writes the entry. Naming the exact version keeps it pinned, so the plugin
-changes only when you change it.
+changes only when you change it. Without a version, as in the README, it installs the current release.
 
 ### B. From a release tarball
 
