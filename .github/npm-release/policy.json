@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "enabled": false,
+  "repository": "PixelQubed/opencode-configurator",
+  "package": "@pixelqubed/opencode-configurator",
+  "branch": "main",
+  "permissions": {
+    "publish": false,
+    "distTag": false
+  },
+  "hosts": [
+    {
+      "id": "minimum",
+      "version": "2.4.5"
+    },
+    {
+      "id": "current",
+      "version": "2.5.1"
+    }
+  ],
+  "reproduciblePaths": [
+    "dist/"
+  ],
+  "compatibility": [
+    {
+      "id": "configurator-vendor",
+      "inputs": [
+        "src/shared/"
+      ]
+    },
+    {
+      "id": "desktop-and-companions",
+      "inputs": [
+        "src/gui.tsx",
+        "src/gui/",
+        "src/main/",
+        "src/main.ts",
+        "dist/",
+        "package-lock.json",
+        "bun.lock",
+        "vite.config.ts",
+        "src/contract.ts",
+        "src/shared/"
+      ],
+      "workflow": "desktop-qualification.yml"
+    }
+  ],
+  "baseline": {
+    "version": "1.0.0",
+    "commit": "d6ceb1f809b1dbae78e157a62e68933e28aa40b4",
+    "tagCommit": "dd3d2c86f36f701d83c7d0e317849d41082f6f7e"
+  }
+}
