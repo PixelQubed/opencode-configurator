@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "enabled": false,
+  "enabled": true,
   "repository": "PixelQubed/opencode-configurator",
   "package": "@pixelqubed/opencode-configurator",
   "branch": "main",
   "permissions": {
-    "publish": false,
-    "distTag": false
+    "publish": true,
+    "distTag": true
   },
   "hosts": [
     {
@@ -43,7 +43,17 @@
         "src/contract.ts",
         "src/shared/"
       ],
-      "workflow": "desktop-qualification.yml"
+      "workflow": "desktop-qualification.yml",
+      "accepted": {
+        "by": "PixelQubed",
+        "hosts": [
+          "2.4.5",
+          "2.5.1"
+        ],
+        "evidence": "docs/releases/desktop-1.0.1.md",
+        "evidenceSha256": "5b0c67e481efb128b25b77076d3168f5b8748a26a315f82f7f458e30b44014a5",
+        "inputsSha256": "fd6d5cd0acfd7c83eab3921ac8667d064e9dc4e57d509f4a2513665adbe1a2f4"
+      }
     }
   ],
   "baseline": {
