@@ -7,7 +7,7 @@
  * or `headers`) is recorded without its values and cannot be rolled back.
  */
 import { type Change, changes } from "../shared/core/jsonc-edit"
-import { type Json, MASK, hasPlaceholder, isSecret } from "../shared/core/options"
+import { type Json, MASK, hasPlaceholder, isSecret, sameJson } from "../shared/core/options"
 import type { HistoryChange, HistoryEntry } from "../types"
 import { valueAt } from "./merge"
 
@@ -43,7 +43,7 @@ export interface RollbackPlan {
   readonly skipped: readonly string[]
 }
 
-const same = (a: Json | undefined, b: Json | undefined) => JSON.stringify(a) === JSON.stringify(b)
+const same = (a: Json | undefined, b: Json | undefined) => sameJson(a, b)
 const name = (path: readonly string[]) => path.join(".")
 
 export function rollbackPlan(entry: HistoryEntry, current: Json | undefined): RollbackPlan {

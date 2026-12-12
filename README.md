@@ -32,6 +32,8 @@ Select its title to see which value applies. For other install routes, upgrades 
 - **It writes only files OpenCode reads**, and only if the file is still as it was read. It runs no commands and makes
   no network requests of its own. It uses Desktop’s OpenCode server. **Connect** and **Disconnect** change the
   running state of an MCP server.
+- **Duplicate keys can hide an edit.** If the requested value would not take effect, Configurator stops before
+  writing. Remove the duplicate in a text editor and reopen the file.
 - **Credentials are masked by name and schema.** A secret inside a free-text value, such as a token in a URL, is shown
   as written and can appear in history. Credential changes cannot be rolled back.
 - **The Desktop plugin API is experimental.** Linux checks covered the build and tests. Desktop on Linux and macOS,

@@ -8,18 +8,23 @@
  *    text (and identity and permissions) the change was planned from.
  * 3. A symbolic link is written through, so the link survives.
  * 4. Every write in this process is serialised.
+ * 5. A UTF-8 byte order mark is not part of the text that is parsed and edited, and is written back as it was.
  */
 import { createHash, randomBytes } from "node:crypto"
 import { chmod, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 
 const DEFAULT_MODE = 0o600
+const BOM = String.fromCharCode(0xfeff)
 
 export interface FileState {
   readonly path: string
   readonly exists: boolean
+  /** The file's text, without a leading byte order mark. */
   readonly text: string
-  /** SHA-256 of the text; "" for a missing file. */
+  /** The file starts with a UTF-8 byte order mark, which a write keeps. */
+  readonly bom: boolean
+  /** SHA-256 of the file's content; "" for a missing file. */
   readonly hash: string
   readonly baseline: Baseline | null
 }
@@ -40,11 +45,12 @@ export const hashText = (text: string) => createHash("sha256").update(text).dige
 export async function readState(path: string): Promise<FileState> {
   try {
     const info = await stat(path)
-    if (!info.isFile()) return { path, exists: false, text: "", hash: "", baseline: null }
-    const text = await readFile(path, "utf8")
-    return { path, exists: true, text, hash: hashText(text), baseline: { text, dev: info.dev, ino: info.ino, mode: info.mode & 0o777 } }
+    if (!info.isFile()) return { path, exists: false, text: "", bom: false, hash: "", baseline: null }
+    const raw = await readFile(path, "utf8")
+    const bom = raw.startsWith(BOM)
+    return { path, exists: true, text: bom ? raw.slice(1) : raw, bom, hash: hashText(raw), baseline: { text: raw, dev: info.dev, ino: info.ino, mode: info.mode & 0o777 } }
   } catch {
-    return { path, exists: false, text: "", hash: "", baseline: null }
+    return { path, exists: false, text: "", bom: false, hash: "", baseline: null }
   }
 }
 
@@ -88,7 +94,7 @@ export async function atomicWrite(state: FileState, text: string): Promise<void>
   // that name), so a repository cannot make a save write somewhere else through a pre-made link.
   const tmp = `${target}.configurator-${randomBytes(8).toString("hex")}.tmp`
   try {
-    await writeFile(tmp, text, { encoding: "utf8", mode, flag: "wx" })
+    await writeFile(tmp, state.bom ? BOM + text : text, { encoding: "utf8", mode, flag: "wx" })
     // Windows has no POSIX modes; chmod is a no-op there.
     await chmod(tmp, mode).catch(() => undefined)
     const reason = drift(state.baseline, await observe(target))

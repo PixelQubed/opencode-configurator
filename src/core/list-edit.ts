@@ -8,11 +8,11 @@
  */
 import { type Node, parse, parseTree, findNodeAtLocation } from "jsonc-parser"
 import { type Change, applyChanges } from "../shared/core/jsonc-edit"
-import type { Json, JsonObject } from "../shared/core/options"
+import { type Json, type JsonObject, sameJson } from "../shared/core/options"
 
 type Step = { readonly kind: "insert" | "replace"; readonly index: number; readonly value: Json } | { readonly kind: "remove"; readonly index: number }
 
-const same = (a: Json | undefined, b: Json | undefined) => JSON.stringify(a) === JSON.stringify(b)
+const same = (a: Json | undefined, b: Json | undefined) => sameJson(a, b)
 
 /** The item edits that turn `base` into `next`, or undefined when the change is not a simple one. */
 export function listSteps(base: readonly Json[], next: readonly Json[]): Step[] | undefined {
@@ -97,6 +97,14 @@ function edit(text: string, array: Node, step: Step, eol: string): string | unde
     const multiline = text.slice(array.offset, array.offset + array.length).includes("\n")
     const indent = indentAt(text, last.offset)
     const body = render(text, step.value, last, indent, eol)
+    // Keep a same-line comment attached to the previous item, including its comma and spacing.
+    const after = trailingComma ? cursor + 1 : end
+    const comment = /^(?:[ \t]*(?:\/\/[^\r\n]*|\/\*[\s\S]*?\*\/))+/.exec(text.slice(after, array.offset + array.length))
+    if (comment) {
+      const separator = multiline ? eol + indent : " "
+      return text.slice(0, end) + (trailingComma ? text.slice(end, after) : ",") + comment[0]
+        + separator + body + (trailingComma ? "," : "") + text.slice(after + comment[0].length)
+    }
     if (trailingComma) {
       const at = cursor + 1
       return text.slice(0, at) + (multiline ? `${eol}${indent}${body},` : ` ${body},`) + text.slice(at)

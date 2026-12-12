@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Preview, Save and Roll back now check that each requested change takes effect. Duplicate keys can otherwise hide an edit.
+- Preserve UTF-8 byte order marks and keep inline comments with the existing item when appending to a list.
+- Ignore object key order when comparing drafts and checking rollback conflicts. List order still matters.
+
 ## 1.0.0 — 7 December 2026
 
 The first release. It needs OpenCode Desktop 2.4.5 or later.
