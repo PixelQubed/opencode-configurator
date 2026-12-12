@@ -5,15 +5,16 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-3B3350?style=flat-square)](https://github.com/PixelQubed/opencode-configurator/blob/main/LICENSE)
 [![Buy me a brew](https://img.shields.io/badge/Buy%20me%20a%20brew-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
 
-A graphical editor for OpenCode's whole configuration. It adds a **Configuration** page to **OpenCode Desktop**'s
-Settings (2.4.5 or later) for everything in `opencode.json(c)`, including what Desktop's own screens leave to a text
-editor: agents, providers, permission rules, MCP servers, compaction and more.
+Open **Settings → Configuration** to edit global and project settings in **OpenCode Desktop 2.4.5 or later**.
+Configurator was tested on Windows 11 with Desktop 2.4.5. It covers agents, providers, permission rules, MCP servers,
+compaction and other settings in `opencode.json` and `opencode.jsonc`.
 
-- **Every setting explained**, with an example for typed fields and a link to the OpenCode documentation.
-- **Where each value comes from:** the file that sets it, what overrides it and the value in effect.
-- **A diff before every save**, with when it takes effect, and a history you can roll back.
-- **Your files stay yours:** only the settings you change are edited; comments and formatting are kept.
-- **Search, a model catalogue and diagnostics** for ignored settings, invalid values and shadowed permission rules.
+- **Find a setting** across tabs and check its description, examples and documentation links.
+- **Trace a value** to the file that sets it and see which other files override it.
+- **Preview the diff** before saving. Comments and formatting outside your edits stay intact.
+- **Review history** and roll back eligible changes to a file.
+- **Check diagnostics** for invalid values, ignored settings and permission rules overridden by later rules.
+- **Compare models** by provider, limits, price and capabilities.
 
 ![The Configuration page: scope, file and search at the top, tabs for each area, and a setting's tooltip saying where its value comes from](https://raw.githubusercontent.com/PixelQubed/opencode-configurator/main/docs/screenshots/hero.jpg)
 
@@ -23,26 +24,26 @@ editor: agents, providers, permission rules, MCP servers, compaction and more.
 opencode plugin add @pixelqubed/opencode-configurator
 ```
 
-Restart OpenCode Desktop, then open **Settings → Configuration**. To pin a version, install from a tarball or checkout,
-upgrade or remove it, see [Installation](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/install.md).
+Restart Desktop and open **Settings → Configuration**. Choose the scope and file, then search for a setting.
+Select its title to see which value applies. For other install routes, upgrades and removal, see [Installation](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/install.md).
 
 ## Compatibility and limits
 
 - **It writes only files OpenCode reads**, and only if the file is still as it was read. It runs no commands and makes
-  no network requests of its own.
+  no network requests of its own. It uses Desktop’s OpenCode server. **Connect** and **Disconnect** change the
+  running state of an MCP server.
 - **Credentials are masked by name and schema.** A secret inside a free-text value, such as a token in a URL, is shown
-  as written and kept in history.
-- **Qualified on Windows 11 with OpenCode Desktop 2.4.5**; the build and tests also run on Linux. macOS, other
-  versions and screen readers are untested.
-- **Some values in effect are computed**, not reported by the server, and are marked assumed where the rule is
-  unconfirmed.
+  as written and can appear in history. Credential changes cannot be rolled back.
+- **The Desktop plugin API is experimental.** Linux checks covered the build and tests. Desktop on Linux and macOS,
+  other OpenCode versions and screen readers are untested.
+- **Effective values are calculated from the files.** An **Assumed** label means the merge rule is unconfirmed.
 - Works on its own, and beside Extension Manager and Wide Mode.
 
-Details: [security, known limits and how to report a problem](https://github.com/PixelQubed/opencode-configurator/blob/main/SECURITY.md).
+Read about [security, known limits and how to report a problem](https://github.com/PixelQubed/opencode-configurator/blob/main/SECURITY.md).
 
 ## Documentation
 
-- [Using the Configurator](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/guide.md): what it does, the page, the safety model and screenshots.
+- [Using the Configurator](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/guide.md): choose a file, preview changes and roll back a save.
 - [How OpenCode reads configuration](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/precedence.md): which file wins.
 - [Interoperability](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/interoperability.md): working with other plugins, including Wide Mode.
 - [Development](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/development.md): building, testing, architecture and releases.
