@@ -5,14 +5,20 @@ in each project. OpenCode Desktop's own Settings screens cover only some of thes
 their reasoning variants, providers, ordered permission rules, MCP servers, compaction, the shell, the background
 service and the experimental flags) are left to a text editor and the reference pages.
 
-The Configurator adds a **Configuration** page to Desktop's Settings (OpenCode Desktop 2.4.5 or later) that edits
-all of it. Every setting has a plain description, an example of a typical value, and a link to its page in the
-OpenCode documentation. The page shows which file each value comes from, previews every save as a diff, and keeps a
-history you can roll back. Editing by hand stops being the easier way.
+## Your first edit
 
-| Every setting described, with where its value comes from | Search across every tab |
-| --- | --- |
-| ![The General tab with the tooltip of the Share setting: its key, Configured, and why](screenshots/overview.jpg) | ![Search results for "compaction" with names, keys, tabs and descriptions](screenshots/search.jpg) |
+1. Open **Settings → Configuration** in Desktop 2.4.5 or later, or run **Open configuration editor** from the command palette.
+2. Select **Global** for a change across projects or choose a project. Check the file shown beside the scope.
+3. Search for a setting such as `compaction`. Select a title to inspect the contributing files and the value in effect.
+   If a later file overrides this one, check the [configuration order](precedence.md) before editing.
+4. Change a value and choose **Preview diff**. Check the path and the changed lines. **Discard** clears all unsaved edits.
+5. Choose **Review and save** to confirm. Check when the change applies. Some settings need a Desktop relaunch or a service restart.
+6. To undo a save, open **History** for the same file. **Roll back** can restore the previous values if they have not changed since.
+   Credential changes are excluded.
+
+![The General tab with the tooltip of the Share setting: its key, Configured, and why](screenshots/overview.jpg)
+
+![Search results for "compaction" with names, keys, tabs and descriptions](screenshots/search.jpg)
 
 ## What it does
 
@@ -20,7 +26,7 @@ history you can roll back. Editing by hand stops being the easier way.
   offers only settings the server knows. Lists, named collections (agents, providers, MCP servers, commands) and
   choices each get a fitting control.
 - **Explains every setting.** Each one has a description in plain words, an example for typed fields (also shown as
-  the field's placeholder), and a button that opens its section of the OpenCode documentation. The server's schema
+  the field's placeholder), and a documentation link where one is available. The server's schema
   drops almost all of OpenCode's own descriptions, so the page carries them for 2.4.5; a description the server does
   publish always wins.
 - **Shows where every value comes from.** Hover a setting's title to see its key in the file and its state: Default,
@@ -34,8 +40,7 @@ history you can roll back. Editing by hand stops being the easier way.
   are separate actions.
 - **Edits global and project scopes**, in any file the server reads for that scope, including files that do not
   exist yet, and `service.json` for the background service.
-- **Never rewrites a file.** Only the settings you change are edited. Comments, formatting, settings it does not know
-  and credentials stay as they are. Credentials are never shown or recorded.
+- **Preserves the rest of the file.** Comments, formatting, unknown settings and unchanged credentials stay in place.
 - **Previews every save** as a diff with when it applies (live, Desktop relaunch, or service restart), refuses stale
   or invalid edits, and keeps a history you can roll back.
 - **Knows what the server knows.** The model catalogue is a table of every model the server can use, with provider,
@@ -45,24 +50,22 @@ history you can roll back. Editing by hand stops being the easier way.
 - **Diagnoses without changing anything:** settings the server ignores, invalid values, shadowed permission rules,
   and unavailable models and variants.
 
-| Review before saving | The exact change to the file |
-| --- | --- |
-| ![A modified setting and the unsaved-changes bar with Discard, Preview diff and Review and save](screenshots/pending.jpg) | ![The diff preview: one setting added, every comment and rule kept](screenshots/diff.jpg) |
+![A modified setting and the unsaved-changes bar with Discard, Preview diff and Review and save](screenshots/pending.jpg)
 
-| The model catalogue | Agents |
-| --- | --- |
-| ![The model catalogue as a table with provider, limits, price, capabilities and variant pills](screenshots/models.jpg) | ![An agent entry: model, description and mode first, the rest folded](screenshots/agents.jpg) |
+![The diff preview: one setting added, every comment and rule kept](screenshots/diff.jpg)
 
-| Permission rules | Where a value comes from |
-| --- | --- |
-| ![Ordered permission rules with Allow, Ask and Deny marked and counted](screenshots/permissions.jpg) | ![The inspection of the Share setting: state, value in effect and the rule that combines files](screenshots/provenance.jpg) |
+![The model catalogue as a table with provider, limits, price, capabilities and variant pills](screenshots/models.jpg)
 
-It follows the app's light and dark themes, works from the keyboard, stops its animations under reduced motion, and
-adapts to the width of the page rather than the window.
+![An agent entry: model, description and mode first, the rest folded](screenshots/agents.jpg)
+
+![Ordered permission rules with Allow, Ask and Deny marked and counted](screenshots/permissions.jpg)
+
+![The inspection of the Share setting: state, value in effect and the rule that combines files](screenshots/provenance.jpg)
+
+The page uses Desktop’s theme colours, supports keyboard navigation and respects reduced motion.
+See the [qualification record](qualification.md) for the extent of accessibility testing.
 
 ## Using it
-
-Open **Settings → Configuration**, or run **Open configuration editor** from the command palette.
 
 - **Scope and file** at the top choose what you edit: global settings or a project, and which of the files OpenCode
   reads for it. The menu beside the file name copies its path or shows it in the file manager.
@@ -81,8 +84,10 @@ Open **Settings → Configuration**, or run **Open configuration editor** from t
 
 - **A save writes only files the server reads**, at the path the server named, only the settings you changed, and only
   if the file is still as it was read. A file that does not parse is never treated as empty.
-- **Credentials stay in the main process.** They are masked in the window, redacted from every diff, and never
-  recorded in history. Connect and Disconnect change the server's running state and write no file.
+- **Recognised secrets are masked.** Configurator uses field names and the schema to hide credential values and
+  exclude them from history. Free text such as a URL or command argument can still expose a token in the editor,
+  diff or history. Check these fields before sharing a screenshot.
+- **Connect** and **Disconnect** change the MCP server’s running state immediately without writing a file.
 - **No network requests, no commands.** The plugin talks only to the OpenCode server Desktop runs, runs nothing and
   loads no remote content. A documentation button opens an opencode.ai page in your browser.
 - **One dependency.** It ships `jsonc-parser`; OpenCode supplies `@opencode/plugin` and `effect`.

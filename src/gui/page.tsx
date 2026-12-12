@@ -7,7 +7,7 @@ import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } 
 import type { Context } from "@opencode/plugin/gui"
 import { type PlacedRule, rulesOf, withDraft } from "../core/permissions"
 import { SERVICE_SCHEMA } from "../core/service"
-import { type Issue, type Json, type JsonObject, validate } from "../shared/core/options"
+import { type Issue, type Json, type JsonObject, sameJson, validate } from "../shared/core/options"
 import type { Diagnostic, HistoryEntry, Preview, Snapshot } from "../types"
 import { valueAt } from "../core/merge"
 import { buildIndex } from "../core/search"
@@ -126,7 +126,7 @@ export function ConfigurationPage(props: { ctx: Context; model: Model; target?: 
         values: found.values,
         at: found.at,
         origin,
-        modified: JSON.stringify(valueAt(draft(), path)) !== JSON.stringify(valueAt(target()?.saved, path)),
+        modified: !sameJson(valueAt(draft(), path), valueAt(target()?.saved, path)),
         edit: (layer) => {
           model.choose(layer.id)
           requestAnimationFrame(() => reveal(path))

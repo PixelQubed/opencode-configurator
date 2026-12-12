@@ -10,12 +10,13 @@
 import { join, normalize } from "node:path"
 import { changes as diffValues, parseJsonc, type Change } from "../shared/core/jsonc-edit"
 import { applyMinimal } from "../core/list-edit"
-import { type Json, type JsonObject, type JsonSchema, hasPlaceholder, unmask, validate } from "../shared/core/options"
+import { type Json, type JsonObject, type JsonSchema, hasPlaceholder, sameJson, unmask, validate } from "../shared/core/options"
 import { appliesFor } from "../core/applies"
 import { diagnose } from "../core/diagnostics"
 import { diffLines, redact } from "../core/diff"
 import { record, rollbackPlan, trim } from "../core/history"
 import { type ServerEntry, placeLayers } from "../core/layers"
+import { valueAt } from "../core/merge"
 import { availableModels } from "../core/models"
 import { rulesOf } from "../core/permissions"
 import { type ConfigSchema, configSchema } from "../core/schema"
@@ -240,6 +241,8 @@ export class Configurator {
     const text = applyMinimal(state.text, list)
     const after = parseJsonc(text)
     if (!after.value) return refuse(`The edit would leave the file unreadable (${after.error}); nothing was written.`)
+    const missed = unapplied(after.value, list)
+    if (missed) return refuse(missed)
     if (target.schema) {
       const touched = list.map((change) => pointer(change.path))
       const blocking = validate(after.value, target.schema).issues.filter((issue) => !issue.undeclared && touched.some((at) => issue.path === at || issue.path.startsWith(`${at}/`) || at.startsWith(`${issue.path}/`)))
@@ -295,13 +298,16 @@ export class Configurator {
       if (plan.conflicts.length) return { ok: false, error: `These settings changed after that save, so it was not rolled back: ${plan.conflicts.join(", ")}.`, applies: [], skipped: plan.skipped }
       if (plan.changes.length === 0) return { ok: false, error: "Nothing in that save can be rolled back (it changed hidden values only).", applies: [], skipped: plan.skipped }
       const text = applyMinimal(state.text, plan.changes)
-      if (!parseJsonc(text).value) return { ok: false, error: "The rollback would leave the file unreadable; nothing was written.", applies: [] }
+      const restored = parseJsonc(text).value
+      if (!restored) return { ok: false, error: "The rollback would leave the file unreadable; nothing was written.", applies: [] }
+      const missed = unapplied(restored, plan.changes)
+      if (missed) return { ok: false, error: missed, applies: [] }
       try {
         await atomicWrite(state, text)
       } catch (error) {
         return { ok: false, error: `${message(error)}; nothing was written.`, applies: [] }
       }
-      const after = maskDocument(parseJsonc(text).value!, target.schema).masked
+      const after = maskDocument(restored, target.schema).masked
       const done: HistoryEntry = { id: this.newId(), at: this.now(), file: state.path, kind: "rollback", of: entry.id, changes: record(masked, after) }
       this.options.history.set(trim([done, ...this.options.history.get()]))
       const keys = [...new Set(plan.changes.map((change) => change.path[0]!))]
@@ -351,4 +357,12 @@ function mcpViews(data: unknown): McpView[] {
     const error = record.status?.error
     return [{ name: record.name, status: MCP_STATUSES.has(status as McpView["status"]) ? (status as McpView["status"]) : "unknown", ...(typeof error === "string" && error ? { error } : {}) }]
   })
+}
+
+/** A JSONC edit can hit the first occurrence of a key while the last still determines its value. */
+function unapplied(after: JsonObject, list: readonly Change[]): string {
+  const missed = list.filter(change => !sameJson(valueAt(after, change.path), change.value))
+  if (!missed.length) return ""
+  const paths = missed.map(change => change.path.join(".")).join(", ")
+  return `The edit would not take effect for ${paths}. Check the file for duplicate keys. Nothing was written.`
 }

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { validate, type Json } from "../src/shared/core/options"
 import { changedPaths } from "../src/core/changes"
+import { same } from "../src/shared/gui/option-fields"
 import { combine, provenance, ruleAt, trace, unitOf } from "../src/core/merge"
 import { covers, evaluate, matches, shadowed, withDraft } from "../src/core/permissions"
 import { availability, formatModel, parseModel } from "../src/core/models"
@@ -449,5 +450,14 @@ describe("changed settings", () => {
     const draft = { model: "a/x", compaction: { auto: false }, instructions: ["a", "b"], share: "auto" }
     expect(changedPaths(saved, draft)).toEqual([["compaction", "auto"], ["compaction", "buffer"], ["instructions"], ["share"]])
     expect(changedPaths(saved, saved)).toEqual([])
+  })
+  test("removing then restoring a setting is no change, whatever order the keys end up in", () => {
+    const saved = { compaction: { auto: true, buffer: 1 }, plugins: [{ package: "a", options: { x: 1, y: 2 } }] }
+    const restored = { plugins: [{ options: { y: 2, x: 1 }, package: "a" }], compaction: { buffer: 1, auto: true } }
+    // The pending bar shows while `same` says the draft differs, and counts `changedPaths`: the two must agree.
+    expect(same(restored, saved)).toBe(true)
+    expect(changedPaths(saved, restored)).toEqual([])
+    const entry = { id: "1", at: 1, file: "f", kind: "save" as const, changes: [{ path: ["plugins"], before: [], after: saved.plugins }] }
+    expect(rollbackPlan(entry, restored).conflicts).toEqual([])
   })
 })

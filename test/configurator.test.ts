@@ -168,6 +168,70 @@ describe("saving", () => {
     expect(await readFile(path, "utf8")).toBe('{ "share": "manual", "providers": { "x": { "settings": { "apiKey": "k-123" } } } }')
   })
 
+  test("a setting written twice is not edited at the occurrence that has no effect", async () => {
+    const path = join(globalDir, "opencode.json")
+    // JSON and JSONC parsers keep the last of two equal keys: "auto" is in effect here.
+    const text = '{ "share": "manual", "share": "auto", "model": "opencode/big-pickle" }'
+    await writeFile(path, text)
+    const opened = layer(await configurator.snapshot(""), path)
+    expect(opened.file).toEqual({ share: "auto", model: "opencode/big-pickle" })
+    const changed = await configurator.save({ location: "", file: path, base: opened.file!, value: { ...opened.file!, share: "disabled" }, hash: opened.hash })
+    expect(changed).toMatchObject({ ok: false })
+    expect(changed.error).toContain("share")
+    const { share: _share, ...rest } = opened.file!
+    const removed = await configurator.save({ location: "", file: path, base: opened.file!, value: rest, hash: opened.hash })
+    expect(removed).toMatchObject({ ok: false })
+    expect(await readFile(path, "utf8")).toBe(text)
+    // Other settings of the same file can still be saved.
+    expect(await configurator.save({ location: "", file: path, base: opened.file!, value: { ...opened.file!, model: "opencode/x" }, hash: opened.hash })).toMatchObject({ ok: true })
+  })
+
+  test("a file that starts with a UTF-8 byte order mark is read, and keeps the mark when saved", async () => {
+    const BOM = String.fromCharCode(0xfeff)
+    const path = join(globalDir, "opencode.json")
+    await writeFile(path, BOM + '{\n  // c\n  "share": "manual"\n}\n')
+    const opened = layer(await configurator.snapshot(""), path)
+    expect(opened.parseError).toBe("")
+    expect(opened.file).toEqual({ share: "manual" })
+    expect(await configurator.save({ location: "", file: path, base: opened.file!, value: { share: "auto" }, hash: opened.hash })).toMatchObject({ ok: true })
+    expect(await readFile(path, "utf8")).toBe(BOM + '{\n  // c\n  "share": "auto"\n}\n')
+  })
+
+  test("preview and rollback refuse a change shadowed by a duplicate key", async () => {
+    const path = join(globalDir, "opencode.json")
+    await writeFile(path, '{"share":"manual"}')
+    const opened = layer(await configurator.snapshot(""), path)
+    const saved = await configurator.save({ location: "", file: path, base: opened.file!, value: { share: "auto" }, hash: opened.hash })
+    expect(saved.ok).toBe(true)
+    const duplicate = '{"share":"manual","share":"auto"}'
+    await writeFile(path, duplicate)
+    const current = layer(await configurator.snapshot(""), path)
+    const preview = await configurator.preview({ location: "", file: path, base: current.file!, value: { share: "disabled" }, hash: current.hash })
+    expect(preview.ok).toBe(false)
+    const rollback = await configurator.rollback({ location: "", file: path, id: saved.entry!.id })
+    expect(rollback.ok).toBe(false)
+    expect(await readFile(path, "utf8")).toBe(duplicate)
+    expect(history).toHaveLength(1)
+  })
+
+  test("appending instructions keeps an inline comment with the original entry", async () => {
+    const path = join(globalDir, "opencode.jsonc")
+    for (const eol of ["\n", "\r\n"]) {
+      for (const comma of ["", ","]) {
+        for (const note of ["// first.md only", "/* first.md only */"]) {
+          const lines = ['{', '  "instructions": [', '    "first.md"' + comma + ' ' + note, '  ]', '}']
+          await writeFile(path, lines.join(eol))
+          const opened = layer(await configurator.snapshot(""), path)
+          const value = { instructions: ["first.md", "next.md", "last.md"] }
+          const saved = await configurator.save({ location: "", file: path, hash: opened.hash, base: opened.file!, value })
+          expect(saved.ok).toBe(true)
+          lines.splice(2, 1, '    "first.md", ' + note, '    "next.md",', '    "last.md"' + comma)
+          expect(await readFile(path, "utf8")).toBe(lines.join(eol))
+        }
+      }
+    }
+  })
+
   test("refuses a project the server does not know", async () => {
     const result = await configurator.save({ location: join(root, "nope"), file: join(root, "nope", "opencode.json"), base: null, value: { share: "auto" }, hash: "" })
     expect(result.ok).toBe(false)
