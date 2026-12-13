@@ -24,13 +24,21 @@ over a row to change tabs. Narrow terminals keep the active tab visible.
 | / | Search all pages |
 | N | Open Native Settings outside search or editing |
 | Enter | Select, edit or apply |
-| R or Shift+R | Reset the selected setting or its whole section, including filtered settings |
+| R | Reset the selected setting immediately |
+| Shift+R | Review a reset of the whole section, including filtered settings |
 | Esc | Cancel an edit, clear a filter or return to the previous screen with your draft intact |
 
-A star marks a value that differs from the default. Read the confirmation before applying a reset.
+A star marks a value that differs from the default. Click a switch or press Enter to toggle it.
+For a list, select a value to save it. Text and number fields open a separate prompt. Submit once
+to save. Group resets, file restoration and actions marked for review ask for confirmation.
+
+Choose **Theme** to open OpenCode’s searchable list of installed themes over the settings page.
+Move through the list to preview colours. Select a theme to keep it, or press Esc to return to the
+previous theme. OpenCode writes previews to the local profile and restores the previous selection
+on cancellation. Your settings filter stays in place.
 
 On OpenCode 2.4.5 and 2.5.1 the OpenCode page covers **Appearance**, **Input**, **Session** and
-**Session Tabs**. Review the proposed value and confirm to save it in this terminal’s local `cli.json`,
+**Session Tabs**. Changes save directly to this terminal’s local `cli.json`,
 including when connected to another server. The help distinguishes the saved value from the inferred
 effective one. A launch override can take precedence. Some changes may require reopening the terminal.
 **Local Terminal Profile** lets you refresh after another edit and restore the immediately preceding file

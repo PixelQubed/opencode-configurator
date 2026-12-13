@@ -21,6 +21,18 @@ excludes the layer for synchronous dispatch to the underlying command. Disposing
 the layer. If the host has no matching command, `/configurator` still works. Selecting individual built-in
 setting results in the host palette can still open OpenCode's own editor.
 
+## Native controls
+
+Keep the settings page mounted under host dialogs. When available, `theme.switch` opens OpenCode’s
+theme list. OpenCode owns the installed names, preview and write. The editor reads the profile again
+on return. Esc restores the previous theme through the host, which can leave an explicit default in
+the file. A host without the command uses the validated name prompt.
+
+[Field controls](../src/tui/controls.ts) use `ctx.ui.dialog.select` for choices and
+`ctx.ui.dialog.prompt` for text and numbers. Invalid input reopens the prompt with the attempted
+value and the contributor’s validation message. Keep the settings search dedicated to filtering.
+Discard a pending answer when its contributor unloads.
+
 ## Discovery and lifetime
 
 This optional convention works between trusted plugins on the same renderer in one JavaScript realm.
@@ -82,9 +94,9 @@ function openSettings() {
 | Page | Stable `id`, display `title`, synchronous `sections()` returning the current ordered sections. Read cached state here. Never start requests from render. |
 | Section | Unique `id`, `title`, ordered `fields`, optional `description`, text `preview` and group `reset`. The reset covers the section even when filtered. Describe any preserved state. |
 | Field | Stable `id`, `title`, short `help` and `kind`. Scalars use `value` and optional `default`. Supply `set(value)` for editable values and `reset()` when available. |
-| Controls | `boolean` toggles, `choice` uses labelled `options` with scalar values, `number` and `text` use inline editors. `info` is read-only. `action` calls `run()` with optional `confirm: true`. |
+| Controls | `boolean` toggles, `choice` uses labelled `options` with scalar values, `number` and `text` use native prompts. `info` is read-only. `action` calls `run()` with optional `confirm: true`. |
 | Validation | `validate(value)` returns a short message or undefined. Numeric entries arrive here as raw text. The host rejects empty or non-finite numbers and converts accepted input to a number for `set`. Check bounds, types and authority again on write. |
-| Saving | Owner operations return void or a promise. Resolve after saving, reject on failure. Configurator refreshes the fields and reports success or failure. OpenCode file edits and resets have explicit confirmation. Plugin changes apply immediately. Escape cancels unsubmitted input. |
+| Saving | Owner operations return void or a promise. Resolve after saving, reject on failure. Configurator refreshes the fields and reports success or failure. Single edits and field resets apply directly. Section resets and actions with `confirm: true` use native confirmation. Escape cancels unsubmitted input. |
 
 Use plain text and semantic controls. Keep secrets, callbacks that run during rendering, raw payloads
 and JSX out of presentation data. Read existing reactive state or explicitly notify the host of changes.

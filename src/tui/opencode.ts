@@ -36,7 +36,7 @@ const choice = (id: string, title: string, help: string, value: string, options:
 // https://github.com/anomalyco/opencode/blob/v2.5.1/packages/tui/src/config/index.tsx
 const groups: readonly { id: string; title: string; settings: readonly Setting[] }[] = [
   { id: "appearance", title: "Appearance", settings: [
-    { id: "theme.name", title: "Theme", help: "Selects a built-in or installed theme by name.", kind: "text",
+    { id: "theme.name", title: "Theme", help: "Selects a built-in or installed terminal theme.", kind: "text",
       schema: { type: "string", minLength: 1, maxLength: 96, pattern: String.raw`^[\p{L}\p{N}][\p{L}\p{N} ._-]*$` }, default: "opencode" },
     choice("theme.mode", "Theme Mode", "Follows the terminal appearance or selects light or dark colours.", "system", { system: "System", light: "Light", dark: "Dark" }),
     toggle("animations", "Interface Animations", "Enables motion effects in the terminal interface.", true),
