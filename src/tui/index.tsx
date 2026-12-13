@@ -3,7 +3,7 @@ import { RGBA, type BoxRenderable } from "@opentui/core"
 import { fit, tabWindow, text } from "./tabs"
 import { Plugin } from "@opencode/plugin/tui"
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, ErrorBoundary, For, onCleanup, Show } from "solid-js"
 import { directory, type Action, type Field, type Section, type SettingsPage, type Value } from "./settings"
 import { pickValue } from "./controls"
 import { claimSettings } from "./command"
@@ -161,6 +161,12 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
     if (!p) return
     const matches = items().filter(t => t.page === p)
     choose(matches.find(t => t.section.id === remembered.get(p.id)) ?? matches[0])
+  }
+  function fromPreview(id: string) {
+    const page = item()?.page
+    if (!page || locked() || !collect([page], "").some(t => t.section.id === id)) return
+    filter("")
+    choose(items().find(t => t.page === page && t.section.id === id))
   }
   function cycle(page: boolean, delta: number) {
     const count = page ? pageList().length : sections().length
@@ -383,6 +389,23 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
       </Show>
       <text height={1} fg={message() ? accent() : theme.text.muted}>{fit(status(), inner())}</text>
     </box>
+    <Show when={item()?.page.renderPreview} keyed>{render =>
+      <box flexShrink={0} width="100%">
+        <Show when={!condensed()}>
+          <box height={1} paddingLeft={pad()} flexDirection="row" gap={2}>
+            <text fg={accent()}>Live Preview</text>
+            <Show when={inner() >= 49}>
+              <text fg={theme.text.muted}>Click a widget to edit its settings</text>
+            </Show>
+          </box>
+        </Show>
+        <box width="100%" height={1} overflow="hidden">
+          <ErrorBoundary fallback={<text fg={theme.text.muted}>Preview unavailable</text>}>
+            {render(fromPreview)}
+          </ErrorBoundary>
+        </box>
+      </box>
+    }</Show>
     <box flexDirection="row" height={1} paddingLeft={pad()} paddingRight={pad()}
       backgroundColor={theme.background.raised.high} justifyContent="space-between">
       <text fg={accent()} onMouseUp={e => { if (!e.isDragging && !e.button) enter() }}>{search() ? "Enter Results" : "Enter Select"}</text>

@@ -33,11 +33,22 @@ the file. A host without the command uses the validated name prompt.
 value and the contributor’s validation message. Keep the settings search dedicated to filtering.
 Discard a pending answer when its contributor unloads.
 
+## Live page previews
+
+A page can implement `renderPreview(selectSection)` to return one full-width OpenTUI row above
+the editor shortcuts. The optional v1 hook receives a function taking a section ID on that page.
+Selecting a section clears the search and focuses its first field. Keep the same actions accessible
+through the section tabs. Older hosts ignore the hook.
+
+The preview stays mounted across section changes. Use the contributor's reactive preferences,
+measure the row on resize and release view resources on unmount. Status Bar uses the footer's
+renderer, session and clock. It opens the selected widget's settings on mouse release.
+
 ## Discovery and lifetime
 
 This optional convention works between trusted plugins on the same renderer in one JavaScript realm.
 It is a local interoperability contract, separate from OpenCode's SDK. The complete
-[reference implementation and structural types](../src/tui/settings.ts) have no imports.
+[reference implementation and structural types](../src/tui/settings.ts) have no runtime imports.
 Implement this protocol directly or take a source copy under the repository licence. No npm dependency
 on Configurator, PixelQubed services, a common UI library or a separate plugin is required.
 
