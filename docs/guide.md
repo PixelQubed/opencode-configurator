@@ -5,7 +5,27 @@ in each project. OpenCode Desktop's own Settings screens cover only some of thes
 their reasoning variants, providers, ordered permission rules, MCP servers, compaction, the shell, the background
 service and the experimental flags) are left to a text editor and the reference pages.
 
-## Your first edit
+## Terminal Settings
+
+Run `/configurator`. Choose a section with the arrow keys, then press Tab to enter its controls.
+On narrow terminals Tab switches between the two panes. Press / to filter across all pages, Enter to
+select or apply, and Esc to cancel an edit, clear the filter or leave. You can also click sections
+and settings. A star marks a value that differs from the default. Press R to reset the selected field
+or Shift+R to reset its section. Read the confirmation before applying a reset, especially when filtering.
+
+On OpenCode 2.4.5 and 2.5.1 the OpenCode page covers **Appearance**, **Input**, **Session** and
+**Session Tabs**. Review the proposed value and confirm to save it in this terminal’s local `cli.json`,
+including when connected to another server. The help distinguishes the saved value from the inferred
+effective one. A launch override can take precedence. Some changes may require reopening the terminal.
+**Local Terminal Profile** lets you refresh after another edit and restore the immediately preceding file
+when an existing file was changed and still matches the last save. This undo lasts for the current plugin
+instance. Resetting a field removes its saved override.
+
+Plugin changes apply through the plugin that owns them. **Status Bar** and **Wide Mode** save immediately
+and keep their own menus available when Configurator is absent. See the
+[terminal contribution contract](tui-settings.md) for integration details.
+
+## Your first Desktop edit
 
 1. Open **Settings → Configuration** in Desktop 2.4.5 or later, or run **Open configuration editor** from the command palette.
 2. Select **Global** for a change across projects or choose a project. Check the file shown beside the scope.
