@@ -298,13 +298,13 @@ export function localCliPage(client: LocalClient, changed = () => {}): SettingsP
           help: "Restores the file from before the last successful save while it still matches that save.", run: () => update(snapshot, [], undo) }] : []),
       ] }
     if (!snapshot) return [local]
-    return [local, ...groups.map((group): Section => {
+    return [...groups.map((group): Section => {
       const fields = group.settings.map((setting) => settingsField(snapshot, setting))
       const edits = fields.filter((field) => field.reset).map((field) => ({ path: field.id.split("."), value: undefined }))
       return { id: group.id, title: group.title, fields,
         preview: "Restore Defaults removes the saved values in this section. Launch overrides and other settings are kept.",
         reset: edits.length ? () => update(snapshot, edits) : undefined }
-    })]
+    }), local]
   })
 }
 

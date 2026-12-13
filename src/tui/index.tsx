@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/solid */
+import { RGBA } from "@opentui/core"
+import { fit, tabWindow, text } from "./tabs"
 import { Plugin } from "@opencode/plugin/tui"
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
@@ -6,18 +8,7 @@ import { directory, type Action, type Field, type Section, type SettingsPage, ty
 import { openCodePage } from "./opencode"
 
 type Item = { page: SettingsPage; section: Section; fields: readonly Field[] }
-const text = (s: string) => Bun.stripANSI(s).replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ")
 const show = (v?: Value) => typeof v === "boolean" ? v ? "On" : "Off" : String(v ?? "")
-function fit(label: string, width: number) {
-  const clean = text(label)
-  if (Bun.stringWidth(clean) <= width) return clean
-  let result = ""
-  for (const part of new Intl.Segmenter().segment(clean)) {
-    if (Bun.stringWidth(result + part.segment) >= width) break
-    result += part.segment
-  }
-  return result + "…"
-}
 const format = (f: Field, v = f.value ?? f.default) => f.options?.find(o => o.value === v)?.label ?? show(v)
 const range = (i: number, size: number, n: number) => Math.max(0, Math.min(i - Math.floor(size / 2), n - size))
 
@@ -36,14 +27,60 @@ function collect(pages: SettingsPage[], search: string): Item[] {
   })
 }
 
-function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string, section?: string) {
+interface StripProps {
+  ctx: Plugin.Context
+  labels: string[]
+  active: number
+  width: number
+  choose: (i: number) => void
+  locked: boolean
+}
+
+function TabStrip(props: StripProps) {
+  const theme = props.ctx.theme
+  const tabs = createMemo(() => tabWindow(props.labels, props.active, props.width))
+  const [hover, setHover] = createSignal<number>()
+  function pick(i: number) {
+    if (!props.locked && i >= 0 && i < props.labels.length) props.choose(i)
+  }
+  return <box height={1} flexDirection="row" overflow="hidden"
+    onMouseScroll={e => { pick(props.active + (e.scroll?.direction === "up" ? -1 : 1)); e.stopPropagation() }}>
+    <Show when={tabs()[0]?.index}>
+      <text selectable={false} fg={theme.text.muted} onMouseUp={e => { if (!e.isDragging && !e.button) pick(tabs()[0]!.index - 1) }}>{"‹ "}</text>
+    </Show>
+    <For each={tabs()}>{t => {
+      const active = () => t.index === props.active
+      return <box height={1} marginRight={1} flexShrink={0}
+        backgroundColor={active() ? theme.background.raised.max : hover() === t.index ? theme.background.raised.high : undefined}
+        onMouseOver={() => setHover(t.index)} onMouseOut={() => setHover(undefined)}
+        onMouseUp={e => { if (!e.isDragging && !e.button) pick(t.index) }}>
+        <text selectable={false} fg={active() ? theme.text.action.primary.base : theme.text.base}>
+          {(active() ? "[" : " ") + t.title + (active() ? "]" : " ")}
+        </text>
+      </box>
+    }}</For>
+    <Show when={(tabs().at(-1)?.index ?? 0) + 1 < props.labels.length}>
+      <text selectable={false} fg={theme.text.muted} onMouseUp={e => { if (!e.isDragging && !e.button) pick(tabs().at(-1)!.index + 1) }}>{" ›"}</text>
+    </Show>
+  </box>
+}
+
+function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string, section: string | undefined, close: () => void) {
+  const renderer = ctx.renderer
+  const previous = renderer.currentFocusedRenderable
+  const release = ctx.keymap.mode.push("configurator.settings")
+  previous?.blur()
+  onCleanup(() => {
+    release()
+    if (previous && !previous.isDestroyed && !renderer.currentFocusedRenderable) previous.focus()
+  })
   const dimensions = useTerminalDimensions()
-  const [width, setWidth] = createSignal(80)
+  const width = () => dimensions().width
   const [version, refresh] = createSignal(0)
   const [query, filter] = createSignal("")
   const [search, searching] = createSignal(false)
   const [target, go] = createSignal({ page, section })
-  const [sidebar, nav] = createSignal(!section)
+  const remembered = new Map<string, string>(section ? [[page, section]] : [])
   const [position, select] = createSignal(0)
   const [busy, saving] = createSignal(false)
   const [message, report] = createSignal("")
@@ -55,22 +92,30 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
     return Math.max(0, i)
   })
   const item = () => items()[index()]
+  const pageList = createMemo(() => [...new Set(items().map(t => t.page))])
+  const pageIndex = () => pageList().findIndex(p => p === item()?.page)
+  const sections = createMemo(() => items().filter(t => t.page === item()?.page))
+  const sectionIndex = () => sections().findIndex(t => t === item())
   createEffect(() => {
     const owner = edit()?.item.page ?? confirm()?.item.page
     if (owner && !pages().includes(owner)) {
       cancel()
-      nav(true)
+      select(0)
       report("The selected plugin is no longer active.")
     }
   })
   const fields = () => item()?.fields ?? []
   const current = () => Math.min(position(), Math.max(0, fields().length - 1))
   const field = () => fields()[current()]
-  const compact = () => width() < 70
-  const rows = () => Math.max(2, Math.min(17, dimensions().height - 13))
-  const left = () => compact() ? 0 : Math.min(38, Math.floor(width() * .36))
-  const right = () => Math.max(10, width() - left() - 4)
-  const start = () => range(index(), rows(), items().length)
+  const tall = () => dimensions().height >= 28
+  const split = () => width() >= 104 && dimensions().height >= 22
+  const pad = () => width() >= 90 ? 3 : 1
+  const inner = () => width() - 2 * pad()
+  const side = () => split() ? Math.min(54, Math.floor(inner() / 3)) : 0
+  const listWidth = () => inner() - side() - (split() ? 3 : 0)
+  const rowHeight = () => tall() ? 3 : dimensions().height >= 22 ? 2 : 1
+  const [bodyHeight, measure] = createSignal(1)
+  const rows = () => Math.max(1, Math.floor(bodyHeight() / rowHeight()))
   const offset = () => range(current(), rows(), fields().length)
   const theme = ctx.theme
   const accent = () => theme.text.action.primary.base
@@ -80,12 +125,26 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
   function cancel() {
     setEdit(undefined); ask(undefined); searching(false); report("")
   }
-  function choose(i: number, focus: boolean) {
-    const t = items()[i]
-    if (!t || busy()) return
+  const locked = () => !!(busy() || edit() || confirm())
+  function choose(t?: Item) {
+    if (!t || locked()) return
     cancel()
     go({ page: t.page.id, section: t.section.id })
-    nav(!focus); select(0)
+    remembered.set(t.page.id, t.section.id)
+    select(0)
+  }
+  function changePage(index: number) {
+    const p = pageList()[index]
+    if (!p) return
+    const matches = items().filter(t => t.page === p)
+    choose(matches.find(t => t.section.id === remembered.get(p.id)) ?? matches[0])
+  }
+  function cycle(page: boolean, delta: number) {
+    const count = page ? pageList().length : sections().length
+    if (!count || locked()) return
+    const next = ((page ? pageIndex() : sectionIndex()) + delta + count) % count
+    if (page) changePage(next)
+    else choose(sections()[next])
   }
   function reset(group: boolean) {
     const it = item()
@@ -129,10 +188,9 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
     if (pending) return void apply(pending.item, pending.run)
     const e = edit()
     if (e) return submit(e.item, e.field, e.value)
-    if (search()) { searching(false); nav(false); return }
+    if (search()) { searching(false); choose(item()); return }
     const it = item()
     if (!it || !f) return
-    if (sidebar()) { nav(false); return }
     report("")
     if (f.run) {
       if (f.confirm) ask({ item: it, label: f.title + "?", run: f.run })
@@ -149,24 +207,25 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
       const i = list.findIndex(o => o.value === e.value)
       const opt = list[(i + list.length + delta) % list.length]
       if (opt) setEdit({ ...e, value: opt.value })
-    } else if (sidebar()) choose(Math.max(0, Math.min(items().length - 1, index() + delta)), false)
-    else { select(Math.max(0, Math.min(fields().length - 1, current() + delta))); report("") }
+    } else { select(Math.max(0, Math.min(fields().length - 1, current() + delta))); report("") }
   }
   const back = () => {
     if (busy()) return
     if (confirm() || edit() || search()) cancel()
     else if (query()) { filter(""); select(0) }
-    else ctx.ui.dialog.clear()
+    else close()
   }
-  ctx.keymap.layer(() => ({ mode: "modal", priority: 1000, commands: [{ title: "Back", bind: "escape", run: back }] }))
   useKeyboard(key => {
-    if (key.ctrl || key.meta || key.defaultPrevented || key.name === "escape" || busy()) return
-    if (search() || edit() && !edit()?.field.options) return
-    if (key.name === "return") enter()
+    if (!alive || busy() || key.defaultPrevented) return
+    if (key.name === "escape") back()
+    else if (key.ctrl || key.meta || search() || edit() && !edit()?.field.options) return
+    else if (key.name === "return") enter()
     else if (confirm()) return
     else if (key.name === "down" || key.name === "up") move(key.name === "down" ? 1 : -1)
     else if (edit()) return
-    else if (key.name === "tab" || key.name === "left" || key.name === "right") nav(key.name === "tab" ? !sidebar() : key.name === "left")
+    else if (key.name === "tab") cycle(true, key.shift ? -1 : 1)
+    else if (key.name === "left" || key.name === "right") cycle(false, key.name === "left" ? -1 : 1)
+    else if (key.name === "home" || key.name === "end") choose(sections().at(key.name === "home" ? 0 : -1))
     else if (key.sequence === "/") { filter(""); searching(true); select(0); report("") }
     else if (key.name === "r") reset(key.shift)
     else return
@@ -179,85 +238,161 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
     if (busy()) return "Saving…"
     if (confirm()) return "Enter to confirm  ·  Esc to cancel"
     if (message()) return message()
+    if (split()) return ""
     const f = field()
     if (f?.default !== undefined) {
       const modified = f.value !== undefined && f.value !== f.default
       return "Default  " + format(f, f.default) + (modified ? "    * Modified" : "")
     }
-    return "Up / Down to move  ·  Tab to switch panes  ·  / to search"
+    return "Up / Down to move  ·  Enter to select"
   }
   const choices = () => edit()?.field.options
   const choiceIndex = () => choices()?.findIndex(o => o.value === edit()?.value) ?? 0
   const editingText = () => search() || !!edit() && !choices()
   const listRows = () => choices() ? Math.min(rows(), choices()!.length) : rows()
-  return <box paddingLeft={1} paddingRight={1} paddingBottom={1} onSizeChange={function () { setWidth(this.width) }}>
-    <box flexDirection="row" justifyContent="space-between">
-      <text fg={accent()}>Configurator  /  {item()?.page.title ?? "Settings"}</text>
-      <text onMouseUp={back} fg={theme.text.muted}>Esc Back</text>
+  const start = () => range(choiceIndex(), listRows(), choices()?.length ?? 0)
+  const background = createMemo(() => {
+    const [r, g, b, a] = theme.background.base.toInts()
+    return a === 255 ? theme.background.base : RGBA.fromInts(r, g, b)
+  })
+  const valueWidth = () => Math.min(32, Math.floor(listWidth() * .42))
+  function valueLabel(f: Field) {
+    if (f.kind === "action") return f.confirm ? "Review  ›" : "Run  ›"
+    if (f.kind === "info") return ""
+    const modified = f.default !== undefined && f.value !== undefined && f.value !== f.default
+    const mark = f.kind === "choice" ? "  ▾" : f.kind === "boolean" ? "" : "  …"
+    return (modified ? "* " : "") + format(f) + mark
+  }
+  const preview = () => item()?.section.preview ?? item()?.section.description ?? ""
+  const source = () => {
+    const local = item()?.page.id === "opencode"
+    if (inner() < 51) return local ? "Confirm to save" : "Apply on change"
+    return local ? "Local cli.json  ·  Confirm to save" : "Plugin preferences  ·  Apply on change"
+  }
+  const resettable = () => !locked() && !search()
+  const condensed = () => dimensions().height < 18
+  const footerShort = () => inner() < 68
+  const showHelp = () => !split() || confirm() || search() || edit() || !item()
+  const [hover, setHover] = createSignal<number>()
+  return <box id="configurator.settings" position="absolute" top={0} left={0} width="100%" height="100%"
+    backgroundColor={background()} zIndex={3000} overflow="hidden"
+    onMouseDown={e => e.stopPropagation()} onMouseUp={e => e.stopPropagation()}>
+    <box backgroundColor={theme.background.raised.base} paddingLeft={pad()} paddingRight={pad()}
+      paddingTop={tall() ? 1 : 0} paddingBottom={tall() ? 1 : 0}>
+      <box flexDirection="row" justifyContent="space-between" height={1}>
+        <text fg={accent()}>Configurator</text>
+        <text selectable={false} fg={theme.text.base} onMouseUp={e => { if (!e.isDragging && !e.button) back() }}>Esc Back</text>
+      </box>
+      <box height={1} marginTop={tall() ? 1 : 0}>
+        <Show when={editingText()} fallback={
+          <text selectable={false} fg={theme.text.muted}
+            onMouseUp={e => { if (!locked() && !e.button && !e.isDragging) searching(true) }}>
+            {fit(query() ? "Filter  " + query() : "/ Search settings", inner())}
+          </text>
+        }>
+          <input focused={true} value={search() ? query() : show(edit()?.value)}
+            placeholder={search() ? "Search all settings" : "Enter a value"}
+            onInput={s => {
+              if (search()) { filter(s); select(0) }
+              else if (edit()) { setEdit({ ...edit()!, value: s }); report("") }
+            }} onSubmit={() => enter()} />
+        </Show>
+      </box>
     </box>
-    <Show when={editingText()} fallback={
-      <text fg={theme.text.muted} onMouseUp={() => { if (!edit() && !confirm()) searching(true) }}>
-        {fit(query() ? "Filter  " + query() : "/ Search settings", width() - 3)}
-      </text>
-    }>
-      <input focused={true} value={search() ? query() : show(edit()?.value)}
-        placeholder={search() ? "Search settings" : "Enter a value"}
-        onInput={s => {
-          if (search()) { filter(s); select(0) }
-          else if (edit()) { setEdit({ ...edit()!, value: s }); report("") }
-        }} onSubmit={() => enter()} />
-    </Show>
-    <box flexDirection="row" marginTop={1}>
-      <Show when={!compact() || sidebar() && !choices()}>
-        <box width={compact() ? "100%" : left()} height={rows() + 1} flexShrink={0}>
-          <text fg={sidebar() ? accent() : theme.text.muted}>Sections  {items().length ? index() + 1 : 0}/{items().length}</text>
-          <For each={items().slice(start(), start() + rows())}>{(t, i) =>
-            <box height={1} backgroundColor={start() + i() === index() ? highlight() : undefined}
-              onMouseUp={e => { if (!e.isDragging && e.button === 0) choose(start() + i(), true) }}>
-              <text selectable={false} fg={start() + i() === index() ? accent() : theme.text.base}>
-                {fit((start() + i() === index() ? "> " : "  ") + t.page.title + " · " + t.section.title, (compact() ? width() : left()) - 2)}
-              </text>
-            </box>
-          }</For>
-        </box>
-      </Show>
-      <Show when={!compact() || !sidebar() || choices()}>
-        <box flexGrow={1} minWidth={0} height={rows() + 1} paddingLeft={compact() ? 0 : 1}>
-          <text fg={sidebar() ? theme.text.muted : accent()}>{fit((item()?.section.title ?? "Settings") + (choices() ? "  /  " + edit()?.field.title : ""), right())}</text>
+    <box flexGrow={1} minHeight={0} overflow="hidden" paddingLeft={pad()} paddingRight={pad()}>
+      <box marginTop={condensed() ? 0 : 1} gap={condensed() ? 0 : 1}>
+        <TabStrip ctx={ctx} labels={pageList().map(p => p.title)} active={pageIndex()} width={inner()}
+          choose={changePage} locked={locked()} />
+        <TabStrip ctx={ctx} labels={sections().map(t => t.section.title)} active={sectionIndex()} width={inner()}
+          choose={i => choose(sections()[i])} locked={locked()} />
+      </box>
+      <box flexDirection="row" justifyContent="space-between" height={1} marginTop={condensed() ? 0 : 1}>
+        <text fg={theme.text.muted}>{fit(choices() ? "Choose " + edit()!.field.title : item() ? source() : "No Matching Settings", inner() - 11)}</text>
+        <text fg={theme.text.muted}>{choices() ? (choiceIndex() + 1) + " / " + choices()!.length :
+          fields().length ? (current() + 1) + " / " + fields().length : ""}</text>
+      </box>
+      <box flexDirection="row" marginTop={condensed() ? 0 : 1} flexGrow={1} minHeight={0} overflow="hidden" justifyContent="space-between"
+        onSizeChange={function () { measure(this.height) }}>
+        <box width={listWidth()} overflow="hidden"
+          onMouseScroll={e => { if (!busy() && !confirm() && !editingText()) move(e.scroll?.direction === "up" ? -1 : 1); e.stopPropagation() }}>
           <Show when={choices()} fallback={
-            <For each={fields().slice(offset(), offset() + rows())}>{(f, i) =>
-              <box height={1} flexDirection="row" justifyContent="space-between"
-                backgroundColor={offset() + i() === current() ? highlight() : undefined}
-                onMouseUp={e => {
-                  if (busy() || edit() || confirm() || e.isDragging || e.button !== 0) return
-                  searching(false); nav(false); select(offset() + i()); enter(f)
-                }}>
-                <text selectable={false} fg={offset() + i() === current() ? accent() : theme.text.base}>
-                  {fit((offset() + i() === current() ? "> " : "  ") + f.title, right() - Math.min(24, Math.floor(right() * .4)))}
-                </text>
-                <text selectable={false} fg={theme.text.base}>{fit((f.default !== undefined && f.value !== undefined && f.value !== f.default ? "* " : "") + format(f), Math.min(24, Math.floor(right() * .4)))}</text>
+            <For each={fields().slice(offset(), offset() + rows())}>{(f, i) => {
+              const active = () => offset() + i() === current()
+              return <box height={rowHeight()} paddingBottom={rowHeight() === 3 ? 1 : 0}>
+                <box height={rowHeight() === 3 ? 2 : 1} paddingLeft={1} paddingRight={1}
+                  backgroundColor={active() ? highlight() : hover() === i() ? theme.background.raised.high : undefined}
+                  onMouseOver={() => setHover(i())} onMouseOut={() => setHover(undefined)}
+                  onMouseUp={e => {
+                    if (locked() || e.isDragging || e.button !== 0) return
+                    searching(false); select(offset() + i()); enter(f)
+                  }}>
+                  <box flexDirection="row" height={1} justifyContent="space-between">
+                    <text selectable={false} fg={active() ? accent() : theme.text.base}>
+                      {fit((active() ? "› " : "  ") + f.title, listWidth() - valueWidth() - 3)}
+                    </text>
+                    <text selectable={false} fg={active() ? accent() : theme.text.base}>{fit(valueLabel(f), valueWidth())}</text>
+                  </box>
+                  <Show when={rowHeight() === 3}>
+                    <text selectable={false} fg={theme.text.muted}>{fit("  " + f.help.split(". ")[0]!.replace(/\.$/, ""), listWidth() - 2)}</text>
+                  </Show>
+                </box>
               </box>
-            }</For>
+            }}</For>
           }>
-            <For each={choices()?.slice(range(choiceIndex(), listRows(), choices()!.length), range(choiceIndex(), listRows(), choices()!.length) + listRows())}>{o =>
-              <text selectable={false} fg={edit()?.value === o.value ? accent() : theme.text.base}
-                onMouseUp={e => { if (e.button === 0 && !e.isDragging && edit()) submit(edit()!.item, edit()!.field, o.value) }}>
-                {fit((edit()?.value === o.value ? "> " : "  ") + o.label, right())}
-              </text>
+            <For each={choices()?.slice(start(), start() + listRows())}>{o =>
+              <box height={rowHeight()} onMouseUp={e => {
+                const current = edit()
+                if (!e.button && !e.isDragging && current) submit(current.item, current.field, o.value)
+              }}>
+                <text selectable={false} fg={edit()?.value === o.value ? accent() : theme.text.base}
+                  bg={edit()?.value === o.value ? highlight() : undefined}>
+                  {fit((edit()?.value === o.value ? " › " : "   ") + o.label, listWidth())}
+                </text>
+              </box>
             }</For>
           </Show>
         </box>
-      </Show>
+        <Show when={split() && item()}>
+          <box backgroundColor={theme.background.raised.base} width={side()} paddingLeft={2} paddingRight={2}
+            paddingTop={1} gap={1} overflow="hidden">
+            <text fg={accent()}>{fit(field()?.title ?? "", side() - 4)}</text>
+            <text fg={theme.text.base} wrapMode="word">{text(field()?.help ?? "")}</text>
+            <Show when={field()?.default !== undefined}>
+              <box>
+                <text fg={theme.text.base}>{fit("Current   " + format(field()!), side() - 4)}</text>
+                <text fg={theme.text.muted}>{fit("Default   " + format(field()!, field()!.default), side() - 4)}</text>
+              </box>
+            </Show>
+            <Show when={preview()}>
+              <text fg={accent()} wrapMode="word">{text(preview())}</text>
+            </Show>
+          </box>
+        </Show>
+      </box>
     </box>
-    <text fg={accent()}>{fit(item()?.section.preview ?? item()?.section.description ?? "", width() - 3)}</text>
-    <text height={2} wrapMode="word" fg={theme.text.base}>{text(summary())}</text>
-    <text fg={theme.text.muted}>{fit(status(), width() - 3)}</text>
-    <box flexDirection="row" justifyContent="space-between">
-      <text fg={accent()} onMouseUp={() => enter()}>{confirm() ? "Enter Confirm" : "Enter Select"}</text>
-      <text onMouseUp={() => { if (!edit() && !confirm() && !busy()) nav(!sidebar()) }}>Tab Sections</text>
-      <Show when={width() >= 55 && !edit() && !confirm()}>
-        <text onMouseUp={() => reset(false)}>R Reset</text>
-        <text onMouseUp={() => reset(true)}>Shift+R Reset Group</text>
+    <box flexShrink={0} paddingLeft={pad()} paddingRight={pad()} paddingTop={tall() ? 1 : 0}>
+      <Show when={!split()}>
+        <text height={1} fg={accent()}>{fit(preview(), inner())}</text>
+      </Show>
+      <Show when={showHelp()}>
+        <text height={2} wrapMode="word" fg={theme.text.base}>{text(summary())}</text>
+      </Show>
+      <text height={1} fg={message() ? accent() : theme.text.muted}>{fit(status(), inner())}</text>
+    </box>
+    <box flexDirection="row" height={1} paddingLeft={pad()} paddingRight={pad()}
+      backgroundColor={theme.background.raised.high} justifyContent="space-between">
+      <text fg={accent()} onMouseUp={e => { if (!e.isDragging && !e.button) enter() }}>{confirm() ? "Enter Confirm" : edit() ? "Enter Apply" : search() ? "Enter Results" : "Enter Select"}</text>
+      <Show when={resettable()}>
+        <Show when={pageList().length > 1 && inner() >= 32}>
+          <text selectable={false} onMouseUp={e => { if (!e.isDragging && !e.button) cycle(true, 1) }}>{footerShort() ? "Tab" : "Tab Page"}</text>
+        </Show>
+        <Show when={sections().length > 1 && inner() >= 34}>
+          <text selectable={false} onMouseUp={e => { if (!e.isDragging && !e.button) cycle(false, 1) }}>{footerShort() ? "← →" : "← → Sections"}</text>
+        </Show>
+        <Show when={inner() >= 52}>
+          <text selectable={false} onMouseUp={e => { if (!e.isDragging && !e.button) reset(false) }}>R Reset</text>
+          <text selectable={false} onMouseUp={e => { if (!e.isDragging && !e.button) reset(true) }}>Shift+R Reset Group</text>
+        </Show>
       </Show>
     </box>
   </box>
@@ -270,7 +405,12 @@ export default Plugin.define({
     const [generation, change] = createSignal(0)
     const local = openCodePage(ctx, () => change(n => n + 1))
     let active = true
-    let showing = false
+    const [shown, showPage] = createSignal<{ page: string; section?: string }>()
+    const close = () => { showPage(undefined) }
+    // Keep the underlying route and its prompt mounted for drafts and Home width measurement.
+    const remove = ctx.ui.slot({ append: "app", render() {
+      return <Show when={shown()} keyed>{target => Settings(ctx, pages, target.page, target.section, close)}</Show>
+    } })
     function pages() {
       generation()
       return [local, ...Array.from(registry?.pages.values() ?? []).filter(p => p && p.id !== local.id && typeof p.title === "string" && typeof p.sections === "function")
@@ -278,9 +418,7 @@ export default Plugin.define({
     }
     function open(page = local, section?: string) {
       if (!active || !pages().includes(page)) return false
-      ctx.ui.dialog.show(() => Settings(ctx, pages, page.id, section), () => { showing = false })
-      ctx.ui.dialog.set({ size: "xlarge", centered: true })
-      showing = true
+      showPage({ page: page.id, section })
       return true
     }
     const host = { open, changed() { change(n => n + 1) } }
@@ -293,7 +431,8 @@ export default Plugin.define({
     return () => {
       active = false
       if (registry?.host === host) delete registry.host
-      if (showing) ctx.ui.dialog.clear()
+      close()
+      remove()
     }
   },
 })

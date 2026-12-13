@@ -1,9 +1,10 @@
 # OpenCode TUI settings contributions v1
 
-The [terminal entry](../src/tui/index.tsx) presents settings in one native dialog with a section list,
-a content pane and inline editors. Opening a dialog keeps the original route mounted so a plugin can
-preview the effect on Home or a session. Under 70 dialog cells Tab swaps panes. Each contributor keeps
-its own command, validation, save operation, storage and standalone UI.
+The [terminal entry](../src/tui/index.tsx) renders a full-screen OpenTUI layer in the application slot.
+Each registered page gets a tab. Each of its sections gets a second-level tab. Use short, distinct titles
+and stable IDs. A link with a section ID opens that tab directly. The original route stays mounted during
+editing, preserving drafts and live Home width measurement. The host owns keyboard focus until Escape
+or disposal. Each contributor keeps its own command, validation, save operation, storage and standalone UI.
 
 Desktop registers its own GUI settings page. Its window, Electron IPC, service configuration schema
 and rendering components have a different lifetime and trust boundary. The TUI reuses the guarded file

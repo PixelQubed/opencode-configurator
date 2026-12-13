@@ -7,11 +7,22 @@ service and the experimental flags) are left to a text editor and the reference 
 
 ## Terminal Settings
 
-Run `/configurator`. Choose a section with the arrow keys, then press Tab to enter its controls.
-On narrow terminals Tab switches between the two panes. Press / to filter across all pages, Enter to
-select or apply, and Esc to cancel an edit, clear the filter or leave. You can also click sections
-and settings. A star marks a value that differs from the default. Press R to reset the selected field
-or Shift+R to reset its section. Read the confirmation before applying a reset, especially when filtering.
+Run `/configurator` to open full-screen settings. The first row of tabs contains OpenCode and
+participating plugins. The second row contains sections for the selected page. Click any tab or scroll
+over a row to change tabs. Narrow terminals keep the active tab visible.
+
+| Key | Action |
+| --- | --- |
+| Tab or Shift+Tab | Switch pages and return to the last section visited on each page |
+| Left or Right | Switch sections |
+| Home or End | Jump to the first or last section |
+| Up or Down | Move between settings or choices |
+| / | Search all pages |
+| Enter | Select, edit or apply |
+| R or Shift+R | Reset the selected setting or its whole section, including filtered settings |
+| Esc | Cancel an edit, clear a filter or return to the previous screen with your draft intact |
+
+A star marks a value that differs from the default. Read the confirmation before applying a reset.
 
 On OpenCode 2.4.5 and 2.5.1 the OpenCode page covers **Appearance**, **Input**, **Session** and
 **Session Tabs**. Review the proposed value and confirm to save it in this terminal’s local `cli.json`,
