@@ -1,53 +1,39 @@
 # Installation, upgrade and removal
 
-The package is `@pixelqubed/opencode-configurator`. It needs OpenCode Desktop 2.4.5 or later. The plugin's runtime id
-is `configurator`, whichever route installed it.
+The package `@pixelqubed/opencode-configurator` includes the Desktop and TUI plugins. Native terminal
+support starts with 1.1.0. The runtime ID is `configurator`. On Windows, the terminal was tested
+on OpenCode 2.4.5 and 2.5.1. Desktop requires 2.4.5 or later. You can use either interface independently.
 
-Every route ends with one entry in the `plugins` list of the global `opencode.json` (or `opencode.jsonc`), in
-`$OPENCODE_CONFIG_DIR` when that is set, otherwise `~/.config/opencode` (`%USERPROFILE%\.config\opencode` on Windows,
-or `$XDG_CONFIG_HOME/opencode`). The background server reloads plugins by itself; the Desktop part loads when Desktop
-is restarted.
+Keep one entry in the `plugins` list of the global `opencode.json` or `opencode.jsonc`. Look in
+`$OPENCODE_CONFIG_DIR` if set, otherwise `~/.config/opencode` (`%USERPROFILE%\.config\opencode` on
+Windows, or `$XDG_CONFIG_HOME/opencode`). Restart the client you use after changing the entry.
 
 ## Install
 
 ### A. From npm
 
 ```powershell
-opencode plugin add @pixelqubed/opencode-configurator@1.0.0
+opencode plugin add @pixelqubed/opencode-configurator
 ```
 
-The command installs the package and writes the entry. Naming the exact version keeps it pinned, so the plugin
-changes only when you change it. Without a version, as in the README, it installs the current release.
+To pin a release, check `npm view @pixelqubed/opencode-configurator version` and append
+`@<version>` to the package name. Replace an older pin if you want to use the terminal menu.
 
-### B. From a release tarball
+### B. From an npm tarball
 
-Each GitHub release has `pixelqubed-opencode-configurator-<version>.tgz` and its `.sha256`.
+In a new folder, fetch the current release and install it locally. To use a specific version, set
+`$version` to that version instead. npm checks the download against the registry integrity value.
 
-1. Check the hash. The two values must match:
+```powershell
+$version = (npm view @pixelqubed/opencode-configurator version).Trim()
+$archive = npm pack "@pixelqubed/opencode-configurator@$version" --ignore-scripts --silent
+if ($LASTEXITCODE -ne 0) { throw "Package download failed" }
+npm install --prefix . --ignore-scripts --no-audit --no-fund --omit=dev "./$archive"
+```
 
-   ```powershell
-   (Get-FileHash .\pixelqubed-opencode-configurator-1.0.0.tgz -Algorithm SHA256).Hash.ToLower()
-   ```
-
-   ```powershell
-   Get-Content .\pixelqubed-opencode-configurator-1.0.0.tgz.sha256
-   ```
-
-2. Install it into a folder of its own. Create a folder such as `~/opencode-plugins/configurator-1.0.0`, copy the
-   tarball into it, add a `package.json` containing
-   `{ "private": true, "dependencies": { "@pixelqubed/opencode-configurator": "file:./pixelqubed-opencode-configurator-1.0.0.tgz" } }`,
-   and run:
-
-   ```powershell
-   npm install --ignore-scripts --no-audit --no-fund --omit=dev
-   ```
-
-   This installs the plugin and its one dependency, `jsonc-parser`. OpenCode supplies `@opencode/plugin` and `effect`
-   itself, so they are optional peers and are not installed beside the plugin. No install scripts run.
-
-3. Add the plugin's folder to `plugins` as a `file:` URL, for example
-   `"file:///C:/Users/<you>/opencode-plugins/configurator-1.0.0/node_modules/@pixelqubed/opencode-configurator"`, and
-   restart Desktop.
+Add the installed package directory to `plugins` as a `file:` URL. For example, if you ran these
+commands in `C:\OpenCodePlugins\configurator`, use
+`"file:///C:/OpenCodePlugins/configurator/node_modules/@pixelqubed/opencode-configurator"`.
 
 ### C. From a checkout
 
@@ -55,27 +41,30 @@ Each GitHub release has `pixelqubed-opencode-configurator-<version>.tgz` and its
 git clone https://github.com/PixelQubed/opencode-configurator.git
 ```
 
-Add the folder (`"file:///C:/path/to/opencode-configurator"`) to `plugins` and restart Desktop. The GUI bundle is
+Add the folder (`"file:///C:/path/to/opencode-configurator"`) to `plugins` and restart OpenCode. The GUI bundle is
 tracked in Git, so no build is needed. Run `npm install` and `npm run check` only to develop.
 
 ## Check that it works
 
-Open **Settings**. A **Configuration** page is in the list, and the command palette has **Open configuration
+In the terminal, run `/settings`. Look for the **OpenCode** tab and **Appearance** section. Press N
+for the original menu. See [Terminal Settings](guide.md) for keyboard controls and plugin tabs.
+
+On Desktop, open **Settings**. A **Configuration** page is in the list, and the command palette has **Open configuration
 editor**. The page reads the running server's schema, so its first load takes a moment. If the page says the server is
 not running, wait for Desktop to finish starting.
 
 ## Upgrade
 
-Install the new version the same way and restart Desktop. The plugin keeps nothing between versions except its
-history of saves, which Desktop stores for it; saves from older versions stay listed. A rollback is offered only while
-every setting it would restore still holds the value that save wrote.
+Install the new version the same way and restart OpenCode. The terminal editor saves local settings in
+`cli.json`. Participating plugins keep their own settings. Desktop retains the history of saves and
+offers a rollback only while each affected setting still holds the saved value.
 
 ## Roll back to an earlier version
 
 Install the earlier version by its exact number (`opencode plugin add @pixelqubed/opencode-configurator@<version>`) or
-point the `file:` entry at the earlier folder, and restart Desktop.
+point the `file:` entry at the earlier folder, and restart OpenCode.
 
 ## Remove
 
-Delete the plugin's entry from `plugins` and restart Desktop. The plugin never changes your configuration files
-except when you save in it, so nothing needs undoing; the stored history can be ignored.
+Delete the plugin's entry from `plugins` and restart OpenCode. The original `/settings` command returns.
+Existing settings stay in place, including saved terminal preferences.
