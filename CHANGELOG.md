@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 13 December 2026
+
+**Native TUI support is now documented alongside Desktop.** The README now shows the full-screen settings editor, plugin tabs and theme controls on Windows. The installation guide covers both interfaces and how to check the terminal command.
+
+This documentation patch keeps the runtime from 1.1.0 unchanged.
+
+## 1.1.0 — 13 December 2026
+
+### Full-screen settings in the OpenCode terminal
+
+Open `/settings` to edit OpenCode and participating plugins in one place. The new terminal editor brings Configurator to the TUI alongside its existing Desktop editor.
+
+- Search across pages with `/`, switch tabs with Tab and move between sections with the arrow keys.
+- Preview installed themes in OpenCode’s own picker. Press Enter to keep a theme or Esc to return to the previous one.
+- Toggle options, enter validated values and compare them with their defaults. Press R to reset a field or Shift+R to review a section reset.
+- Open Status Bar’s live preview or Wide Mode’s width controls when those plugins are active. Each plugin keeps its own preferences.
+- Press N to reach OpenCode’s original settings. Desktop configuration history and rollback stay separate.
+
+## 1.0.1 — 12 December 2026
 
 - Preview, Save and Roll back now check that each requested change takes effect. Duplicate keys can otherwise hide an edit.
 - Preserve UTF-8 byte order marks and keep inline comments with the existing item when appending to a list.

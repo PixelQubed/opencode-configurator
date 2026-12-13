@@ -1,7 +1,7 @@
 {
   "name": "@pixelqubed/opencode-configurator",
   "version": "1.0.0",
-  "description": "A graphical editor for OpenCode's whole configuration: agents, providers and models, ordered permission rules, MCP servers, skills and commands, compaction, server and terminal settings, with effective values, diagnostics, previews, history and rollback.",
+  "description": "Settings editor for OpenCode V2 Desktop and TUI. Search terminal settings, preview themes and manage plugin tabs. Edit Desktop configuration with previews, history and rollback.",
   "author": "PixelQubed",
   "license": "MIT",
   "repository": {
@@ -16,6 +16,7 @@
     "opencode",
     "opencode-plugin",
     "opencode-desktop",
+    "opencode-tui",
     "configuration",
     "settings",
     "config-editor"

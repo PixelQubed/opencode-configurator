@@ -5,18 +5,21 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-3B3350?style=flat-square)](https://github.com/PixelQubed/opencode-configurator/blob/main/LICENSE)
 [![Buy me a brew](https://img.shields.io/badge/Buy%20me%20a%20brew-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/pixelqubed)
 
-Open **Settings → Configuration** to edit global and project settings in **OpenCode Desktop 2.4.5 or later**.
-Configurator was tested on Windows 11 with Desktop 2.4.5. It covers agents, providers, permission rules, MCP servers,
-compaction and other settings in `opencode.json` and `opencode.jsonc`.
+**Configurator brings full-screen settings to the OpenCode terminal.** Open `/settings` to search
+terminal preferences and switch plugin tabs. On **OpenCode Desktop 2.4.5 or later**, edit global and project configuration in **Settings → Configuration**.
 
-- **Find a setting** across tabs and check its description, examples and documentation links.
+- **In the TUI**, preview themes, edit individual settings and reset a field or section.
+- **Switch plugin tabs** to preview Status Bar or adjust Wide Mode when installed.
+- **On Desktop**, find agents, providers, permissions, MCP servers and compaction settings.
 - **Trace a value** to the file that sets it and see which other files override it.
 - **Preview the diff** before saving. Comments and formatting outside your edits stay intact.
-- **Review history** and roll back eligible changes to a file.
-- **Check diagnostics** for invalid values, ignored settings and permission rules overridden by later rules.
-- **Compare models** by provider, limits, price and capabilities.
+- **Review history**, roll back eligible changes, check diagnostics and compare models.
 
 ![The Configuration page: scope, file and search at the top, tabs for each area, and a setting's tooltip saying where its value comes from](https://raw.githubusercontent.com/PixelQubed/opencode-configurator/main/docs/screenshots/hero.jpg)
+
+![Configurator in the TUI with the Appearance tab, theme selector and current and default values](https://raw.githubusercontent.com/PixelQubed/opencode-configurator/main/docs/screenshots/terminal.png)
+
+*OpenCode 2.5.1 on Windows. The Status Bar and Wide Mode tabs appear when those plugins are active.*
 
 ## Install
 
@@ -24,32 +27,30 @@ compaction and other settings in `opencode.json` and `opencode.jsonc`.
 opencode plugin add @pixelqubed/opencode-configurator
 ```
 
-Restart Desktop and open **Settings → Configuration**. Choose the scope and file, then search for a setting.
-Select its title to see which value applies. For other install routes, upgrades and removal, see [Installation](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/install.md).
+Restart OpenCode. In the terminal, enter `/settings`, choose **Theme** and press Enter to preview a theme.
+Press Esc to cancel or Enter to keep it. Press **N** outside search for OpenCode’s original settings.
+
+On Desktop, open **Settings → Configuration**. Choose a scope and file, then search for a setting.
+See [Installation](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/install.md) for upgrades and removal.
 
 ## Compatibility and limits
 
-- **It writes only files OpenCode reads**, and only if the file is still as it was read. It runs no commands and makes
-  no network requests of its own. It uses Desktop’s OpenCode server. **Connect** and **Disconnect** change the
-  running state of an MCP server.
-- **Duplicate keys can hide an edit.** If the requested value would not take effect, Configurator stops before
-  writing. Remove the duplicate in a text editor and reopen the file.
-- **Credentials are masked by name and schema.** A secret inside a free-text value, such as a token in a URL, is shown
-  as written and can appear in history. Credential changes cannot be rolled back.
-- **The Desktop plugin API is experimental.** Linux checks covered the build and tests. Desktop on Linux and macOS,
-  other OpenCode versions and screen readers are untested.
+- **Desktop checks for file changes before saving.** It runs no commands and uses OpenCode’s server for requests. **Connect** and **Disconnect** change MCP server state.
+- **Duplicate keys** can block an edit. Remove duplicates in a text editor and reopen the file.
+- **Credentials are masked by name and schema.** Free-text secrets, including tokens in URLs, remain visible in history. Credential changes cannot be rolled back.
+- **Terminal settings** save in local `cli.json`. Plugins own their preferences. History and rollback are Desktop features.
+- **Tested on Windows** with OpenCode TUI and Desktop 2.4.5 and 2.5.1. Linux checks cover builds and tests. The Desktop API is experimental. Linux and macOS interfaces and screen readers remain unverified.
 - **Effective values are calculated from the files.** An **Assumed** label means the merge rule is unconfirmed.
-- Works on its own, and beside Extension Manager and Wide Mode.
 
-Read about [security, known limits and how to report a problem](https://github.com/PixelQubed/opencode-configurator/blob/main/SECURITY.md).
+See [security and reporting](https://github.com/PixelQubed/opencode-configurator/blob/main/SECURITY.md).
 
 ## Documentation
 
-- [Using the Configurator](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/guide.md): choose a file, preview changes and roll back a save.
+- [Using the Configurator](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/guide.md): terminal controls and Desktop edits.
 - [How OpenCode reads configuration](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/precedence.md): which file wins.
-- [Interoperability](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/interoperability.md): working with other plugins, including Wide Mode.
+- [Interoperability](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/interoperability.md): plugin integration.
 - [Development](https://github.com/PixelQubed/opencode-configurator/blob/main/docs/development.md): building, testing, architecture and releases.
-- [Changelog](https://github.com/PixelQubed/opencode-configurator/blob/main/CHANGELOG.md): what changed in each version.
+- [Changelog](https://github.com/PixelQubed/opencode-configurator/blob/main/CHANGELOG.md): release notes.
 
 <!-- pixelqubed:more (generated from PixelQubed/.github branding/products.json; do not edit by hand) -->
 ![](https://raw.githubusercontent.com/PixelQubed/.github/main/branding/assets/opencode-configurator/divider.svg)
