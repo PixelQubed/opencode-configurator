@@ -184,7 +184,9 @@ function localMessage(error: unknown): string {
     : "Could not access local cli.json in the terminal profile. Check the directory and permissions, then refresh."
 }
 
-export function localCliPage(client: LocalClient, changed = () => {}): SettingsPage {
+type LocalPage = SettingsPage & { refresh?: () => Promise<void> }
+
+export function localCliPage(client: LocalClient, changed = () => {}): LocalPage {
   const page = (sections: SettingsPage["sections"]): SettingsPage => ({ id: PAGE, title: "OpenCode", sections })
   if (!VERIFIED_CLIENTS.has(client.version)) return page(() => [{ id: "local", title: "Local Terminal Settings", fields: [
     { id: "compatibility", kind: "info", title: "Settings Unavailable", help: "This editor supports the local CLI configuration on OpenCode 2.4.5 and 2.5.1." },
@@ -286,7 +288,7 @@ export function localCliPage(client: LocalClient, changed = () => {}): SettingsP
     }
   }
 
-  return page(() => {
+  const settings = page(() => {
     const { snapshot, undo, status } = view()
     const local: Section = { id: "local", title: "Local Terminal Profile",
       description: "Settings apply to this terminal’s local cli.json, including when attached to another server.", fields: [
@@ -306,8 +308,9 @@ export function localCliPage(client: LocalClient, changed = () => {}): SettingsP
         reset: edits.length ? () => update(snapshot, edits) : undefined }
     }), local]
   })
+  return { ...settings, refresh }
 }
 
-export function openCodePage(ctx: Plugin.Context, changed: () => void): SettingsPage {
+export function openCodePage(ctx: Plugin.Context, changed: () => void): LocalPage {
   return localCliPage({ version: ctx.app.version, env: process.env, themeMode: () => ctx.themeMode }, changed)
 }

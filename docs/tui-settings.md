@@ -12,6 +12,15 @@ operations, JSONC edits and schema validator for a small, version-checked set of
 It never uses the attached server's directory to select a configuration file. Desktop and the server
 load independently. No settings bridge is needed between clients for a local presentation choice.
 
+## Settings command
+
+[Command registration](../src/tui/command.ts) checks for OpenCode's `opencode.settings` and its
+`settings` slash name together. A higher-priority global keymap layer reuses that ID and the original
+palette metadata. The host keeps its bindings. Opening Native Settings closes the overlay and briefly
+excludes the layer for synchronous dispatch to the underlying command. Disposing the plugin removes
+the layer. If the host has no matching command, `/configurator` still works. Selecting individual built-in
+setting results in the host palette can still open OpenCode's own editor.
+
 ## Discovery and lifetime
 
 This optional convention works between trusted plugins on the same renderer in one JavaScript realm.

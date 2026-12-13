@@ -7,7 +7,11 @@ service and the experimental flags) are left to a text editor and the reference 
 
 ## Terminal Settings
 
-Run `/configurator` to open full-screen settings. The first row of tabs contains OpenCode and
+Run `/settings` or choose **Open settings** in the command palette. Configurator opens full-screen.
+You can still use `/configurator`. Press **N** or run `/native-settings` for the original OpenCode
+controls. Disabling Configurator restores the original `/settings` command automatically.
+
+The first row of tabs contains OpenCode and
 participating plugins. The second row contains sections for the selected page. Click any tab or scroll
 over a row to change tabs. Narrow terminals keep the active tab visible.
 
@@ -18,6 +22,7 @@ over a row to change tabs. Narrow terminals keep the active tab visible.
 | Home or End | Jump to the first or last section |
 | Up or Down | Move between settings or choices |
 | / | Search all pages |
+| N | Open Native Settings outside search or editing |
 | Enter | Select, edit or apply |
 | R or Shift+R | Reset the selected setting or its whole section, including filtered settings |
 | Esc | Cancel an edit, clear a filter or return to the previous screen with your draft intact |

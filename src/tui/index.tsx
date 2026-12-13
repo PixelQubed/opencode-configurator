@@ -5,6 +5,7 @@ import { Plugin } from "@opencode/plugin/tui"
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { directory, type Action, type Field, type Section, type SettingsPage, type Value } from "./settings"
+import { claimSettings } from "./command"
 import { openCodePage } from "./opencode"
 
 type Item = { page: SettingsPage; section: Section; fields: readonly Field[] }
@@ -65,7 +66,7 @@ function TabStrip(props: StripProps) {
   </box>
 }
 
-function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string, section: string | undefined, close: () => void) {
+function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string, section: string | undefined, close: () => void, native?: () => void) {
   const renderer = ctx.renderer
   const previous = renderer.currentFocusedRenderable
   const release = ctx.keymap.mode.push("configurator.settings")
@@ -223,6 +224,7 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
     else if (confirm()) return
     else if (key.name === "down" || key.name === "up") move(key.name === "down" ? 1 : -1)
     else if (edit()) return
+    else if (key.name === "n" && native) native()
     else if (key.name === "tab") cycle(true, key.shift ? -1 : 1)
     else if (key.name === "left" || key.name === "right") cycle(false, key.name === "left" ? -1 : 1)
     else if (key.name === "home" || key.name === "end") choose(sections().at(key.name === "home" ? 0 : -1))
@@ -281,6 +283,9 @@ function Settings(ctx: Plugin.Context, pages: () => SettingsPage[], page: string
       paddingTop={tall() ? 1 : 0} paddingBottom={tall() ? 1 : 0}>
       <box flexDirection="row" justifyContent="space-between" height={1}>
         <text fg={accent()}>Configurator</text>
+        <Show when={native && !locked() && !search() && inner() >= 36}>
+          <text selectable={false} fg={theme.text.muted} onMouseUp={e => { if (!e.isDragging && !e.button) native?.() }}>N Native Settings</text>
+        </Show>
         <text selectable={false} fg={theme.text.base} onMouseUp={e => { if (!e.isDragging && !e.button) back() }}>Esc Back</text>
       </box>
       <box height={1} marginTop={tall() ? 1 : 0}>
@@ -407,17 +412,24 @@ export default Plugin.define({
     let active = true
     const [shown, showPage] = createSignal<{ page: string; section?: string }>()
     const close = () => { showPage(undefined) }
+    const forward = claimSettings(ctx.keymap, () => { open() })
+    const native = forward && (() => {
+      if (!active) return
+      close()
+      forward()
+    })
     // Keep the underlying route and its prompt mounted for drafts and Home width measurement.
     const remove = ctx.ui.slot({ append: "app", render() {
-      return <Show when={shown()} keyed>{target => Settings(ctx, pages, target.page, target.section, close)}</Show>
+      return <Show when={shown()} keyed>{target => Settings(ctx, pages, target.page, target.section, close, native)}</Show>
     } })
     function pages() {
       generation()
       return [local, ...Array.from(registry?.pages.values() ?? []).filter(p => p && p.id !== local.id && typeof p.title === "string" && typeof p.sections === "function")
         .sort((a, b) => String(a.title).localeCompare(String(b.title)))]
     }
-    function open(page = local, section?: string) {
+    function open(page: SettingsPage = local, section?: string) {
       if (!active || !pages().includes(page)) return false
+      if (page === local) void local.refresh?.()
       showPage({ page: page.id, section })
       return true
     }
@@ -426,7 +438,10 @@ export default Plugin.define({
       id: "configurator.open", title: "Configurator", group: "Settings", palette: true,
       description: "Search OpenCode and plugin settings", slash: { name: "configurator" },
       run: () => { open() },
-    }] }))
+    }, ...(native ? [{
+      id: "configurator.native", title: "Native Settings", group: "Settings",
+      description: "Open the original OpenCode settings", slash: { name: "native-settings" }, run: native,
+    }] : [])] }))
     if (registry) registry.host = host
     return () => {
       active = false

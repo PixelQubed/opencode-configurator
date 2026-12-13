@@ -30,6 +30,13 @@ async function open(env: NodeJS.ProcessEnv = { OPENCODE_CONFIG_DIR: root }, vers
   return page
 }
 
+test("reopening after a native settings edit reads the updated profile", async () => {
+  const page = await open()
+  await writeFile(file, '{"animations":false}')
+  await page.refresh!()
+  expect(field(page, "animations").value).toBe(false)
+})
+
 test.each(["2.4.5", "2.5.1"])("%s edits the common local settings and restores previous bytes", async (version) => {
   const initial = '\uFEFF{\r\n  // personal appearance\r\n  "theme": {"mode": "light"},\r\n  "mouse": true, // this comment stays with mouse\r\n  "extra": {"apiToken": "private-test-value"},\r\n}\r\n'
   await writeFile(file, initial)
